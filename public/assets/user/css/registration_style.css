@@ -14,17 +14,25 @@
     --error: #e5484d;
 }
 
-html {
-    height: 100%;
+html, body {
+    height: 100vh;
+    max-height: 100vh;
+    overflow: hidden;
 }
 
 body {
-    font-family: 'Poppins', sans-serif;
-    height: 100%;
+    font-family: 'Poppins', sans-serif !important;
+    height: 100vh;
     padding: 1rem;
-    display: grid;
-    place-items: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     background: var(--background);
+    box-sizing: border-box;
+}
+
+*, html, body, button, input, select, textarea, h1, h2, h3, h4, h5, h6, p, span, a, label {
+    font-family: 'Poppins', sans-serif !important;
 }
 
 * {
@@ -38,100 +46,90 @@ body {
     color: white;
 }
 
-.socials-row {
-    display: flex;
-}
-
-.socials-row img {
-    width: 1.5rem;
-    height: 1.5rem;
-}
-
-.socials-row>a {
-    padding: 0.5rem;
-    border-radius: 0.5rem;
-    width: 100%;
-    min-height: 2.75rem;
-    display: flex;
-    gap: 0.75rem;
-    color: var(--text);
-    justify-content: center;
-    align-items: center;
-    text-decoration: none;
-    font-size: 1.1rem;
-    color: var(--text);
-    padding: 0.5rem;
-    border: 1px solid var(--border);
-    transition: all .3s ease;
-    box-shadow: rgba(99, 99, 99, 0.2) 0px 1px 4px 0px;
-}
-
-.socials-row>a svg {
-    color: var(--text)
-}
-
-.socials-row>a:hover {
-    background-color: var(--btn-bg);
-}
-
-.form-welcome-row {
-    text-align: center;
-    margin-bottom: 1rem;
-}
-
-.form-welcome-row h1 {
-    color: var(--text);
-    font-size: 2rem;
-    line-height: 2rem;
-    font-weight: 600;
-    margin-top: 2rem;
-    margin-bottom: 0.75rem;
-}
-
-.form-welcome-row h2 {
-    color: var(--text-gray);
-    font-size: 1.10rem;
-    font-weight: normal;
-}
-
-.divider {
-    display: flex;
-    flex-direction: row;
-    color: var(--secondary);
-    gap: 1rem;
-    align-items: center;
-}
-
-.divider-line {
-    width: 100%;
-    height: 1px;
-    background: var(--secondary);
-    opacity: .2;
-}
-
 .form-wrapper {
     position: relative;
     display: grid;
     grid-template-columns: 1fr 1fr;
     margin: 0 auto;
     gap: 1rem;
-    max-height: 200rem;
-    height: 100%;
+    height: calc(100vh - 2rem);
+    max-height: calc(100vh - 2rem);
     width: 100%;
+    overflow: hidden;
 }
 
 .form-side {
     display: flex;
+    flex-direction: column;
     align-items: center;
-    justify-content: center;
-    padding: 0 1rem;
+    justify-content: flex-start;
+    padding: 1.5rem 1.5rem 1rem;
+    position: relative;
+    height: 100%;
+    overflow-y: auto;
+    scrollbar-width: thin;
 }
 
 .logo {
-    height: 8rem;
+    height: 3.5rem;
+    max-height: 52px;
+    width: auto;
+    object-fit: contain;
     position: absolute;
-    top: 0.5rem;
-    left: 0.5rem;
+    top: 1.5rem;
+    left: 1.5rem;
+    border-radius: 6px;
+    transition: transform 0.2s ease;
+}
+
+.logo:hover {
+    transform: scale(1.02);
+}
+
+.form-welcome-row {
+    text-align: center;
+    margin-top: 0.35rem;
+    margin-bottom: 1rem;
+    width: 100%;
+}
+
+.form-welcome-row h1 {
+    color: var(--text);
+    font-size: 1.9rem;
+    line-height: 2.1rem;
+    font-weight: 600;
+    margin-bottom: 0.2rem;
+}
+
+/* Tabs chọn vai trò: Người tìm việc / Nhà tuyển dụng */
+.role-selector {
+    display: flex;
+    gap: 6px;
+    background: var(--input-bg);
+    padding: 4px;
+    border-radius: 0.5rem;
+    border: 1px solid var(--border);
+    margin-bottom: 1.25rem;
+    width: 100%;
+}
+
+.role-tab-btn {
+    flex: 1;
+    padding: 9px 12px;
+    border: none;
+    border-radius: 0.35rem;
+    font-weight: 600;
+    font-size: 0.92rem;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    background: transparent;
+    color: var(--text-gray);
+}
+
+.role-tab-btn.active {
+    background: #ffffff;
+    color: var(--text);
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.08);
 }
 
 .my-form {
@@ -139,9 +137,58 @@ body {
     flex-direction: column;
     justify-content: start;
     position: relative;
-    gap: 1.25rem;
+    gap: 1.15rem;
     max-width: 26rem;
     width: 100%;
+}
+
+.text-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+}
+
+.text-field label {
+    color: var(--text);
+    font-size: 0.95rem;
+    font-weight: 500;
+}
+
+.text-field input {
+    color: var(--secondary);
+    max-width: 100%;
+    width: 100%;
+    border: 1px solid var(--border);
+    min-height: 3rem;
+    letter-spacing: .02rem;
+    outline: none;
+    background: var(--input-bg);
+    transition: .25s;
+    border-radius: 0.5rem;
+    text-indent: 1.15rem;
+    font-size: 0.95rem;
+}
+
+.text-field input:focus {
+    border: 1px solid var(--text);
+    box-shadow: rgba(99, 99, 99, 0.2) 0px 1px 4px 0px;
+    background: #ffffff;
+}
+
+.text-field input.is-invalid {
+    border: 1px solid var(--error) !important;
+    background: #fff5f5;
+}
+
+.invalid-feedback {
+    color: var(--error);
+    font-size: 0.82rem;
+    margin-top: 0.25rem;
+    display: none;
+}
+
+.invalid-feedback:not(:empty) {
+    display: block;
 }
 
 .my-form__button {
@@ -151,11 +198,12 @@ body {
     white-space: nowrap;
     display: grid;
     place-items: center;
-    margin-top: 1.5rem;
-    line-height: 2.75rem;
+    margin-top: 0.75rem;
+    line-height: 2.85rem;
     outline: none;
     border: none;
-    font-size: 1.125rem;
+    font-size: 1.1rem;
+    font-weight: 600;
     cursor: pointer;
     width: 100%;
     border-radius: 0.5rem;
@@ -163,9 +211,13 @@ body {
     transition: all .3s ease;
 }
 
-.my-form:invalid .my-form__button {
+.my-form__button:hover {
+    background: var(--primary-light);
+}
+
+.my-form__button:disabled {
     background: var(--primary-disabled);
-    border: 1px solid var(--primary-light);
+    cursor: not-allowed;
 }
 
 .my-form__actions {
@@ -178,6 +230,7 @@ body {
 
 .my-form__actions a {
     color: var(--text);
+    font-weight: 600;
 }
 
 .my-form__actions a:hover {
@@ -188,125 +241,212 @@ body {
 .my-form__row {
     display: flex;
     justify-content: center;
-    gap: 1rem;
-}
-
-.text-field {
-    display: flex;
-    flex-direction: column;
     gap: 0.5rem;
+    font-size: 0.95rem;
 }
 
-.text-field input {
-    color: var(--secondary);
-    max-width: 100%;
-    width: 100%;
-    border: 1px solid var(--border);
-    min-height: 3rem;
-    letter-spacing: .03rem;
-    outline: none;
-    background: var(--input-bg);
-    transition: .25s;
-    border-radius: 0.5rem;
-    text-indent: 1.25rem;
-}
-
-.text-field select {
-    color: var(--secondary);
-    max-width: 100%;
-    width: 100%;
-    border: 1px solid var(--border);
-    min-height: 3rem;
-    letter-spacing: .03rem;
-    outline: none;
-    background: var(--input-bg);
-    transition: .25s;
-    border-radius: 0.5rem;
-    text-indent: 1.25rem;
-}
-
-.text-field label {
-    color: var(--text);
-}
-
-.text-field input:user-invalid {
-    background: var(--white);
-    color: var(--error);
-    border: 1px solid var(--error);
-}
-
-.error-message {
-    display: none;
-}
-
-.text-field input:user-invalid~.error-message {
-    display: block;
-    margin-top: 0.25rem;
-    font-size: 0.8rem;
-    color: var(--error);
-}
-
-.text-field input:focus {
-    border: 1px solid var(--text);
-    box-shadow: rgba(99, 99, 99, 0.2) 0px 1px 4px 0px;
-}
-
-/* aside */
+/* Cột bên phải (khắc phục lỗi cắt chữ trên đỉnh) */
 .info-side {
     display: flex;
     justify-content: center;
-    align-items: center;
-    padding: 2rem;
+    align-items: flex-start;
+    padding: 3rem 2.5rem;
     border-radius: 2rem;
-    background: url('../images/login/jobs_background.jpg');
-    background-position: cover;
-    max-height: 90rem;
+    background: url('../images/login/jobs_background.jpg') center/cover no-repeat;
+    position: relative;
+    overflow: hidden;
 }
 
 .info-side .blockquote-wrapper {
-    gap: 1rem;
     position: relative;
-    padding: 1rem;
-    border-radius: 1rem;
-    margin-bottom: 620px;
-}
-
-.info-side .blockquote-wrapper img {
+    padding: 0;
     width: 100%;
-    max-width: 100%;
-    border-radius: 1rem;
+    margin-top: 0.5rem;
 }
 
-.info-side .blockquote-wrapper blockquote {
-    margin-bottom: 1rem;
-    width: 100%;
-    font-size: 1rem;
+.info-side .blockquote-wrapper h1 {
+    font-size: 2rem;
+    line-height: 2.4rem;
+    color: var(--text);
+    font-weight: 700;
 }
 
-.info-side .author {
+/* ==========================================================================
+   MÀN HÌNH "ADMIN ĐANG XEM XÉT" (GỌN GÀNG TRÊN 1 TRANG, KHÔNG CẦN CUỘN)
+   ========================================================================== */
+.pending-card {
     display: flex;
-    flex-direction: row;
-    gap: 0.75rem;
+    flex-direction: column;
     align-items: center;
+    text-align: center;
+    padding: 0;
+    margin-top: 0.35rem;
+    max-width: 26rem;
+    width: 100%;
+    animation: fadeIn 0.3s ease;
 }
 
-.info-side .author img {
-    border-radius: 50%;
-    width: 2.75rem;
-    height: 2.75rem;
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
 }
 
-.info-side .author-name {
+.pending-title,
+.pending-card h2 {
+    font-size: 1.75rem;
+    line-height: 2.1rem;
+    font-weight: 700;
+    color: var(--text);
+    margin-top: 0.15rem;
+    margin-bottom: 0.35rem;
+}
+
+.status-badge {
+    display: inline-block;
+    background: #fffbe6;
+    border: 1px solid #ffe58f;
+    color: #d46b08;
+    padding: 3px 12px;
+    border-radius: 16px;
+    font-size: 0.8rem;
     font-weight: 600;
+    margin-bottom: 0.4rem;
+}
+
+.pending-desc {
+    color: var(--text-gray);
+    font-size: 0.88rem;
+    line-height: 1.45;
+    margin-bottom: 0.65rem;
+}
+
+.summary-box {
+    background: var(--input-bg);
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    padding: 0.5rem 1rem;
+    text-align: left;
+    font-size: 0.86rem;
+    margin-bottom: 0.85rem;
+    line-height: 1.6;
+    width: 100%;
+}
+
+.summary-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+    border-bottom: 1px dashed var(--border);
+    padding: 3.5px 0;
+}
+
+.summary-row:last-child {
+    border-bottom: none;
+}
+
+.summary-label {
+    font-weight: 600;
+    color: var(--text);
+    white-space: nowrap;
+    min-width: 105px;
+}
+
+.summary-value {
+    color: var(--secondary);
+    word-break: break-word;
+    text-align: right;
+    font-weight: 500;
+}
+
+.pending-buttons {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    width: 100%;
+}
+
+.pending-btn-outline {
+    flex: 1;
+    height: 2.6rem;
+    min-height: 2.6rem;
+    padding: 0 1rem;
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    color: var(--text);
+    text-decoration: none;
+    font-size: 0.92rem;
+    font-weight: 600;
+    background: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: rgba(99, 99, 99, 0.12) 0px 1px 3px 0px;
+    transition: all 0.25s ease;
+}
+
+.pending-btn-outline:hover {
+    background: var(--btn-bg);
     color: var(--text);
 }
 
-@media (max-width: 720px) {
+.pending-btn-primary {
+    flex: 1.2;
+    height: 2.6rem;
+    min-height: 2.6rem;
+    padding: 0 1rem;
+    background: var(--primary);
+    border: 1px solid var(--primary-light);
+    border-radius: 0.5rem;
+    color: #ffffff !important;
+    text-decoration: none;
+    font-size: 0.92rem;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 3px 6px rgba(0, 0, 0, 0.12);
+    transition: all 0.25s ease;
+}
+
+.pending-btn-primary:hover {
+    background: var(--primary-light);
+    color: #ffffff !important;
+}
+
+@media (max-width: 768px) {
+    html, body {
+        height: auto;
+        max-height: none;
+        overflow: auto;
+    }
+
+    body {
+        height: auto;
+        display: block;
+        padding: 1rem;
+    }
+
     .form-wrapper {
+        height: auto;
+        max-height: none;
         grid-template-columns: 1fr;
+        overflow: visible;
+    }
+
+    .logo {
+        position: static;
+        margin-bottom: 1rem;
+        align-self: flex-start;
     }
 
     .info-side {
         display: none;
+    }
+
+    .form-side {
+        padding: 1.5rem 0.5rem;
+        height: auto;
+        overflow: visible;
     }
 }

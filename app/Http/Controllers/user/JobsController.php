@@ -31,15 +31,31 @@ class JobsController extends Controller
 
     $jobs = Job::where('status', 1);
 
-    // Tìm kiếm theo từ khóa (Tiêu đề, Kỹ năng/Keywords, Tên công ty, Mô tả)
+    // Tìm kiếm theo từ khóa: ưu tiên khớp chính xác Tiêu đề, Kỹ năng/Keywords, Tên công ty & Ngành nghề
     if (!empty($request->keyword)) {
       $keyword = trim($request->keyword);
-      $jobs = $jobs->where(function ($query) use ($keyword) {
+      $strictMatches = (clone $jobs)->where(function ($query) use ($keyword) {
         $query->where('title', 'like', '%' . $keyword . '%')
           ->orWhere('keywords', 'like', '%' . $keyword . '%')
           ->orWhere('company_name', 'like', '%' . $keyword . '%')
-          ->orWhere('description', 'like', '%' . $keyword . '%');
-      });
+          ->orWhereHas('career', function ($cq) use ($keyword) {
+            $cq->where('name', 'like', '%' . $keyword . '%');
+          });
+      })->count();
+
+      if ($strictMatches > 0) {
+        $jobs = $jobs->where(function ($query) use ($keyword) {
+          $query->where('title', 'like', '%' . $keyword . '%')
+            ->orWhere('keywords', 'like', '%' . $keyword . '%')
+            ->orWhere('company_name', 'like', '%' . $keyword . '%')
+            ->orWhereHas('career', function ($cq) use ($keyword) {
+              $cq->where('name', 'like', '%' . $keyword . '%');
+            });
+        });
+      } else {
+        // Chỉ mở rộng tìm trong mô tả công việc nếu các cột chính không có kết quả
+        $jobs = $jobs->where('description', 'like', '%' . $keyword . '%');
+      }
     }
 
     // Lọc theo Tỉnh / Thành phố (Hỗ trợ 34 tỉnh thành mới & tự động map các tỉnh cũ đã sáp nhập)
@@ -167,13 +183,64 @@ class JobsController extends Controller
       });
     }
 
+    // Lọc việc làm Tuyển gấp (Còn hạn nộp <= 7 ngày hoặc tin nổi bật gấp)
+    if ($request->boolean('urgent')) {
+      $jobs = $jobs->where(function ($q) {
+        $q->whereBetween('expiration_date', [now()->startOfDay(), now()->addDays(7)->endOfDay()])
+          ->orWhere('isFeatured', 1);
+      });
+    }
+
+    // Lọc "Việc làm dành riêng cho bạn" dựa trên CV Online mặc định của ứng viên
+    $isRecommendedMode = $request->boolean('recommended');
+    $recommendedResume = null;
+    if ($isRecommendedMode && Auth::check()) {
+      $recommendedResume = Resume::where('user_id', Auth::id())
+        ->orderBy('is_default', 'DESC')
+        ->orderBy('updated_at', 'DESC')
+        ->first();
+
+      if ($recommendedResume) {
+        $terms = [];
+        if (!empty($recommendedResume->candidate_title)) {
+          foreach (preg_split('/[\s,\/\-]+/u', trim($recommendedResume->candidate_title)) as $word) {
+            if (mb_strlen($word) >= 3) {
+              $terms[] = $word;
+            }
+          }
+        }
+        $skillsArr = is_array($recommendedResume->skills_data) ? $recommendedResume->skills_data : [];
+        foreach ($skillsArr as $s) {
+          $sName = is_array($s) ? ($s['name'] ?? '') : (is_string($s) ? $s : '');
+          if (mb_strlen(trim($sName)) >= 2) {
+            $terms[] = trim($sName);
+          }
+        }
+        $terms = array_slice(array_unique($terms), 0, 8);
+
+        if (!empty($terms)) {
+          $matchedIds = (clone $jobs)->where(function ($q) use ($terms) {
+            foreach ($terms as $term) {
+              $q->orWhere('title', 'like', '%' . $term . '%')
+                ->orWhere('keywords', 'like', '%' . $term . '%')
+                ->orWhere('qualifications', 'like', '%' . $term . '%');
+            }
+          })->pluck('id')->toArray();
+
+          if (!empty($matchedIds)) {
+            $jobs = $jobs->whereIn('id', $matchedIds);
+          }
+        }
+      }
+    }
+
     $jobs = $jobs->with(['jobType', 'career', 'user']);
 
     // Sắp xếp
     if ($request->sort == '0' || $request->sort == 'oldest') {
       $jobs = $jobs->orderBy('created_at', 'ASC');
     } else {
-      // Mặc định TopCV: Ưu tiên tin nổi bật (isFeatured) lên đầu, sau đó theo ngày đăng mới nhất
+      // Mặc định: Ưu tiên tin nổi bật (isFeatured) lên đầu, sau đó theo ngày đăng mới nhất
       $jobs = $jobs->orderBy('isFeatured', 'DESC')->orderBy('created_at', 'DESC');
     }
 
@@ -193,6 +260,8 @@ class JobsController extends Controller
       'jobTypeArray' => $jobTypeArray,
       'savedJobIds' => $savedJobIds,
       'provinces' => $provincesList,
+      'isRecommendedMode' => $isRecommendedMode,
+      'recommendedResume' => $recommendedResume,
     ]);
   }
 
@@ -239,6 +308,34 @@ class JobsController extends Controller
       ->take(4)
       ->get();
 
+    // AI CV Match Score cho Ứng viên đã đăng nhập
+    $aiMatch = null;
+    if (Auth::check() && Auth::user()->role === 'user') {
+      $existingApp = JobApplication::where('job_id', $id)->where('user_id', Auth::id())->first();
+      if ($existingApp && $existingApp->ai_match_score) {
+        $aiMatch = [
+          'score' => $existingApp->ai_match_score,
+          'data' => $existingApp->ai_match_data,
+          'applied' => true,
+        ];
+      } else {
+        $candResume = Resume::where('user_id', Auth::id())->orderBy('is_default', 'DESC')->first();
+        if ($candResume) {
+          $cacheKey = "ai_match_{$id}_{$candResume->id}";
+          $matchResult = \Illuminate\Support\Facades\Cache::remember($cacheKey, now()->addHours(6), function () use ($job, $candResume) {
+            $gemini = app(\App\Services\GeminiService::class);
+            return $gemini->matchScore($job, $candResume);
+          });
+          $aiMatch = [
+            'score' => $matchResult['score'] ?? 75,
+            'data' => $matchResult,
+            'resume_title' => $candResume->title ?? 'CV Online',
+            'applied' => false,
+          ];
+        }
+      }
+    }
+
     return view('front.jobDetail', [
       'job' => $job,
       'count' => $count,
@@ -246,10 +343,11 @@ class JobsController extends Controller
       'userHasApplied' => $userHasApplied,
       'userResumes' => $userResumes,
       'relatedJobs' => $relatedJobs,
+      'aiMatch' => $aiMatch,
     ]);
   }
 
-  public function detail_employer($id)
+  public function detail_employer(Request $request, $id)
   {
     $job = Job::where([
       'id' => $id,
@@ -263,14 +361,41 @@ class JobsController extends Controller
 
     $isApplicationFull = $applicationCount == $job->vacancy;
 
-    $applications = JobApplication::where('job_id', $id)->with(['user', 'resume'])->get();
+    $sort = $request->input('sort', 'latest');
+    $applicationsQuery = JobApplication::where('job_id', $id)->with(['user', 'resume']);
 
+    if ($sort === 'ai_match') {
+      $applicationsQuery->orderByRaw('ai_match_score IS NULL, ai_match_score DESC');
+    } else {
+      $applicationsQuery->orderBy('created_at', 'DESC');
+    }
 
+    $applications = $applicationsQuery->get();
+
+    // Tự động tính điểm AI Match cho các ứng viên chưa có điểm
+    $gemini = app(\App\Services\GeminiService::class);
+    foreach ($applications as $app) {
+      if ($app->ai_match_score === null) {
+        $resumeToScore = $app->resume ?? Resume::where('user_id', $app->user_id)->orderBy('is_default', 'DESC')->first();
+        if ($resumeToScore) {
+          $matchData = $gemini->matchScore($job, $resumeToScore);
+          $app->ai_match_score = $matchData['score'] ?? 70;
+          $app->ai_match_data = $matchData;
+          $app->save();
+        }
+      }
+    }
+
+    // Nếu vừa tính điểm mới và đang sort theo AI, sắp xếp lại collection
+    if ($sort === 'ai_match') {
+      $applications = $applications->sortByDesc('ai_match_score')->values();
+    }
 
     return view('front.jobDetail_employer', [
       'job' => $job,
       'applications' => $applications,
       'isApplicationFull' => $isApplicationFull,
+      'currentSort' => $sort,
     ]);
   }
 
@@ -308,6 +433,13 @@ class JobsController extends Controller
         return response()->json([
           'status' => false,
           'message' => 'Không tìm thấy công việc.',
+        ]);
+      }
+
+      if ($job->status != 1 || (!empty($job->expiration_date) && \Carbon\Carbon::parse($job->expiration_date)->endOfDay()->isPast())) {
+        return response()->json([
+          'status' => false,
+          'message' => 'Tin tuyển dụng này đã hết hạn hoặc tạm dừng nhận hồ sơ.',
         ]);
       }
 
@@ -359,9 +491,29 @@ class JobsController extends Controller
       $application->employer_id = $employer_id;
       $application->applied_date = now();
       $application->cv_type = $cvType;
+      $application->cover_letter = $request->filled('cover_letter') ? mb_substr(trim($request->input('cover_letter')), 0, 2000) : null;
       $application->resume_id = $resumeId;
       $application->cv_path = $filename ?? ('online:' . $resumeId);
       $application->status = "0";
+
+      // Tự động tính điểm AI Match Score ngay khi nộp hồ sơ
+      $resumeToScore = null;
+      if ($resumeId) {
+        $resumeToScore = Resume::find($resumeId);
+      } else {
+        $resumeToScore = Resume::where('user_id', Auth::id())->orderBy('is_default', 'DESC')->first();
+      }
+      if ($resumeToScore) {
+        try {
+          $gemini = app(\App\Services\GeminiService::class);
+          $matchData = $gemini->matchScore($job, $resumeToScore);
+          $application->ai_match_score = $matchData['score'] ?? 75;
+          $application->ai_match_data = $matchData;
+        } catch (\Throwable $e) {
+          \Log::warning('Lỗi tính AI Match khi nộp hồ sơ: ' . $e->getMessage());
+        }
+      }
+
       $application->save();
 
       NotificationEmployer::create([
@@ -456,6 +608,8 @@ class JobsController extends Controller
       return back()->with('toastr', ['error' => 'File CV không tồn tại hoặc đã bị xóa']);
     }
 
+    $this->trackCvViewed($cvPath);
+
     return response()->download($file);
   }
 
@@ -466,6 +620,8 @@ class JobsController extends Controller
     if (!file_exists($file)) {
       return back()->with('toastr', ['error' => 'File CV không tồn tại hoặc đã bị xóa']);
     }
+
+    $this->trackCvViewed($cvPath);
 
     $extension = strtolower(pathinfo($file, PATHINFO_EXTENSION));
     if ($extension === 'pdf') {
@@ -478,6 +634,40 @@ class JobsController extends Controller
     return response()->download($file);
   }
 
+  /**
+   * Tự động ghi nhận thời gian NTD mở xem CV và gửi thông báo cho ứng viên
+   */
+  private function trackCvViewed($cvPath)
+  {
+    if (Auth::check() && Auth::user()->role === 'employer') {
+      $application = JobApplication::where('cv_path', $cvPath)
+        ->where('employer_id', Auth::id())
+        ->with('job')
+        ->first();
+
+      if ($application && empty($application->viewed_at)) {
+        $application->viewed_at = now();
+        if ($application->status == '0') {
+          $application->status = '1'; // Đã xem / tiếp nhận
+        }
+        $application->save();
+
+        try {
+          $jobTitle = $application->job->title ?? 'công việc';
+          $companyName = Auth::user()->company_name ?? (Auth::user()->fullname ?? 'Nhà tuyển dụng');
+          \DB::table('notifications_user')->insert([
+            'user_id' => $application->user_id,
+            'job_notification_id' => $application->id,
+            'message' => "{$companyName} vừa mở xem hồ sơ ứng tuyển của bạn cho vị trí: {$jobTitle}.",
+            'type' => 'viewed',
+            'created_at' => now(),
+            'updated_at' => now(),
+          ]);
+        } catch (\Throwable $e) {}
+      }
+    }
+  }
+
   public function processApplication(Request $request)
   {
     $application = JobApplication::with(['job', 'user'])->find($request->id);
@@ -487,21 +677,82 @@ class JobsController extends Controller
         $status = (string) $request->approval_status;
         $application->status = $status;
 
-        $type = ($status === '4') ? 'rejected' : 'approved';
+        // Tự động ghi nhận đã xem nếu chưa có
+        if (empty($application->viewed_at)) {
+          $application->viewed_at = now();
+        }
+
+        // Lưu thông tin hẹn lịch phỏng vấn sang bảng interviews khi trạng thái là Mời phỏng vấn (status = 2)
+        if ($status === '2') {
+          \App\Models\Interview::updateOrCreate(
+            ['job_application_id' => $application->id],
+            [
+              'interview_date' => !empty($request->interview_date) ? $request->interview_date : null,
+              'interview_type' => !empty($request->interview_type) ? $request->interview_type : 'offline',
+              'interview_location' => !empty($request->interview_location) ? trim($request->interview_location) : null,
+              'interview_contact' => !empty($request->interview_contact) ? trim($request->interview_contact) : null,
+              'interview_notes' => !empty($request->interview_notes) ? trim($request->interview_notes) : null,
+              'candidate_response' => 'pending',
+              'candidate_response_note' => null,
+              'responded_at' => null,
+            ]
+          );
+          $application->unsetRelation('interview');
+        }
+
+        $type = 'approved';
+        $defaultMsg = 'Nhà tuyển dụng đã cập nhật trạng thái hồ sơ của bạn.';
+
+        if ($status === '2') {
+          $type = 'interview';
+          $dateFormatted = !empty($request->interview_date) ? \Carbon\Carbon::parse($request->interview_date)->format('H:i d/m/Y') : '';
+          $defaultMsg = "Bạn nhận được lời mời phỏng vấn" . ($dateFormatted ? " vào lúc {$dateFormatted}" : "") . "!";
+        } elseif ($status === '3') {
+          $type = 'hired';
+          $defaultMsg = "Chúc mừng! Bạn đã trúng tuyển vị trí: " . ($application->job->title ?? '');
+        } elseif ($status === '4') {
+          $type = 'rejected';
+          $defaultMsg = "Cảm ơn bạn đã ứng tuyển. Rất tiếc hiện tại hồ sơ chưa phù hợp với vị trí này.";
+        }
 
         \DB::table('notifications_user')->insert([
           'user_id' => $application->user_id,
           'job_notification_id' => $application->id,
-          'message' => $request->message ? $request->message : null,
+          'message' => !empty($request->message) ? trim($request->message) : $defaultMsg,
           'type' => $type,
           'created_at' => now(),
           'updated_at' => now(),
         ]);
+
+        // Gửi Email thông báo tự động HTML chuẩn TopWork khi Mời phỏng vấn (2) hoặc Trúng tuyển (3)
+        if (in_array($status, ['2', '3'], true) && !empty($application->user?->email)) {
+          try {
+            $companyName = $application->job?->company_name
+              ?: ($application->employer?->company_name ?: ($application->employer?->fullname ?: 'Doanh nghiệp'));
+            \Illuminate\Support\Facades\Mail::to($application->user->email)->send(
+              new \App\Mail\ApplicationStatusMail([
+                'status' => $status,
+                'candidate_name' => $application->user->fullname ?: 'Ứng viên',
+                'company_name' => $companyName,
+                'job_title' => $application->job->title ?? 'Vị trí tuyển dụng',
+                'interview_date' => !empty($request->interview_date) ? \Carbon\Carbon::parse($request->interview_date)->format('H:i d/m/Y') : '',
+                'interview_type' => $request->interview_type ?: 'offline',
+                'interview_location' => trim((string) $request->interview_location),
+                'interview_contact' => trim((string) $request->interview_contact),
+                'interview_notes' => trim((string) $request->interview_notes),
+                'custom_message' => trim((string) $request->message),
+                'action_url' => route('account.myJobApplication'),
+              ])
+            );
+          } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Không gửi được email thông báo tuyển dụng: ' . $e->getMessage());
+          }
+        }
       }
 
       $application->save();
 
-      return redirect(url()->previous())->with('toastr', ['success' => 'Cập nhật trạng thái hồ sơ ứng viên thành công!']);
+      return redirect(url()->previous())->with('toastr', ['success' => 'Cập nhật trạng thái và tiến trình hồ sơ thành công!']);
     } else {
       return redirect()->back()->with('toastr', ['error' => 'Có lỗi xảy ra, hãy thử lại!']);
     }
@@ -525,6 +776,84 @@ class JobsController extends Controller
       return redirect()->back();
     }
     return redirect()->back()->with('toastr', ['error' => 'Có lỗi xảy ra. Vui lòng thử lại.']);
+  }
+
+  /**
+   * Xuất danh sách ứng viên nộp hồ sơ ra file Excel (.csv UTF-8 có BOM không lỗi tiếng Việt)
+   */
+  public function exportApplicationsCsv($id)
+  {
+    $job = Job::findOrFail($id);
+
+    if (!Auth::check() || (Auth::id() != $job->user_id && Auth::user()->role !== 'admin')) {
+      abort(403, 'Bạn không có quyền xuất dữ liệu này.');
+    }
+
+    $applications = JobApplication::where('job_id', $id)
+      ->with(['user', 'resume'])
+      ->orderByRaw('ai_match_score IS NULL, ai_match_score DESC')
+      ->orderBy('created_at', 'DESC')
+      ->get();
+
+    $fileName = 'Ung_vien_Job_' . $job->id . '_' . date('dmY_His') . '.csv';
+
+    $headers = [
+      'Content-Type' => 'text/csv; charset=UTF-8',
+      'Content-Disposition' => 'attachment; filename="' . $fileName . '"',
+    ];
+
+    $callback = function () use ($applications, $job) {
+      $file = fopen('php://output', 'w');
+      // Ghi BOM UTF-8 để Microsoft Excel hiển thị đúng dấu tiếng Việt
+      fwrite($file, "\xEF\xBB\xBF");
+
+      fputcsv($file, [
+        'STT',
+        'Họ và tên ứng viên',
+        'Email',
+        'Số điện thoại',
+        'Vị trí ứng tuyển',
+        'Điểm AI Match (%)',
+        'Hình thức CV',
+        'Ngày nộp',
+        'Trạng thái hồ sơ',
+        'Lịch hẹn phỏng vấn',
+        'Thư giới thiệu (Cover Letter)',
+      ]);
+
+      $statusLabels = [
+        '0' => 'Đang chờ duyệt',
+        '1' => 'Đã tiếp nhận',
+        '2' => 'Mời phỏng vấn',
+        '3' => 'Trúng tuyển',
+        '4' => 'Chưa phù hợp',
+      ];
+
+      foreach ($applications as $idx => $app) {
+        $statusText = $statusLabels[(string) $app->status] ?? 'Đang chờ duyệt';
+        $interviewText = !empty($app->interview_date)
+          ? \Carbon\Carbon::parse($app->interview_date)->format('H:i d/m/Y') . ' (' . ($app->interview_type === 'online' ? 'Online' : 'Trực tiếp') . ')'
+          : '';
+
+        fputcsv($file, [
+          $idx + 1,
+          $app->user->fullname ?? 'Ứng viên',
+          $app->user->email ?? '',
+          $app->user->mobile ?? 'Chưa cập nhật',
+          strip_tags($job->title),
+          $app->ai_match_score ? ($app->ai_match_score . '%') : 'Chưa tính',
+          ($app->cv_type === 'online' || $app->resume_id) ? 'CV Online TopWork' : 'File tải lên',
+          !empty($app->applied_date) ? \Carbon\Carbon::parse($app->applied_date)->format('d/m/Y H:i') : '',
+          $statusText,
+          $interviewText,
+          $app->cover_letter ?? '',
+        ]);
+      }
+
+      fclose($file);
+    };
+
+    return response()->stream($callback, 200, $headers);
   }
 
   /**

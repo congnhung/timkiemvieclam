@@ -45,8 +45,8 @@
           @php
             $unreadNotis = auth()->check() ? auth()->user()->unreadNotifications : collect();
             $unreadCount = $unreadNotis->count();
-            $headerPendingJobs = $adminPendingJobsCount ?? \App\Models\Job::where('status', env('STATUS_PENDING', 0))->count();
-            $headerPendingEmployers = $adminPendingEmployersCount ?? \App\Models\User::where('role', 'employer')->where('status', 0)->count();
+            $headerPendingJobs = $adminPendingJobsCount ?? 0;
+            $headerPendingEmployers = $adminPendingEmployersCount ?? 0;
             $totalPending = $headerPendingJobs + $headerPendingEmployers;
             $bellCount = max($unreadCount, $totalPending);
           @endphp
@@ -54,12 +54,11 @@
             data-bs-offset="0,25" type="button" data-bs-auto-close="outside" aria-haspopup="false"
             aria-expanded="false" title="Thông báo công việc & tài khoản cần duyệt">
             <i class="ti ti-bell animate-ring fs-22"></i>
-            {!! file_get_contents(public_path('admin/icon/bell.svg')) !!}
             @if ($bellCount > 0)
               <span class="alert-count position-absolute">{{ $bellCount }}</span>
             @endif
           </button>
-          <div class="dropdown-menu p-0 dropdown-menu-end dropdown-menu-lg" style="min-width: 340px;">
+          <div class="dropdown-menu p-0 dropdown-menu-end shadow-lg border" style="min-width: 440px; width: 450px; max-width: 95vw;">
             <div class="p-3 border-bottom border-dashed d-flex align-items-center justify-content-between">
               <h6 class="m-0 fs-16 fw-semibold">Thông báo hệ thống</h6>
               <div class="d-flex gap-1">
@@ -74,7 +73,7 @@
             <div class="position-relative z-2 card shadow-none rounded-0 mb-0" style="max-height: 320px;" data-simplebar>
               @if ($unreadCount == 0 && $totalPending == 0)
                 <div class="dropdown-item notification-item py-4 text-wrap text-center">
-                  <iconify-icon icon="line-md:bell-twotone-alert-loop" class="fs-48 text-secondary"></iconify-icon>
+                  <i class="ti ti-bell-off fs-36 text-muted d-block mb-1"></i>
                   <h6 class="fw-medium text-muted mt-2 mb-0">Không có thông báo mới</h6>
                   <p class="fs-12 text-muted mb-0">Mọi tin việc làm & tài khoản đều đã xử lý.</p>
                 </div>
@@ -102,18 +101,27 @@
                   @endforeach
                 @else
                   @php
-                    $pendingJobsList = \App\Models\Job::where('status', env('STATUS_PENDING', 0))->latest()->take(3)->get();
-                    $pendingEmployersList = \App\Models\User::where('role', 'employer')->where('status', 0)->latest()->take(3)->get();
+                    $pendingJobsList = $headerPendingJobs > 0 ? \App\Models\Job::where('status', 0)->latest()->take(3)->get(['id', 'title', 'company_name', 'created_at', 'user_id']) : collect();
+                    $pendingEmployersList = $headerPendingEmployers > 0 ? \App\Models\User::where('role', 'employer')->where('status', 0)->latest()->take(3)->get(['id', 'fullname', 'email', 'mobile', 'company_name', 'created_at']) : collect();
                   @endphp
                   @foreach ($pendingEmployersList as $pEmp)
                     <a class="text-muted dropdown-item notification-item py-2.5 px-3 border-bottom"
-                      href="{{ route('admin.edit.employer', $pEmp->id) }}">
-                      <span class="flex-grow-1">
-                        <span class="badge bg-warning-subtle text-warning fs-10 px-1.5 py-0.5 me-1">NTD mới</span>
-                        <b class="text-primary">{{ $pEmp->fullname }}</b> ({{ $pEmp->email }}) &bull; <span class="badge bg-danger-subtle text-danger fs-10">Chờ duyệt</span>
-                      </span>
-                      <br />
-                      <span class="fs-11 text-muted">{{ \Carbon\Carbon::parse($pEmp->created_at)->diffForHumans() }}</span>
+                      href="{{ route('admin.employer', ['status' => 0]) }}">
+                      <div class="d-flex align-items-start justify-content-between">
+                        <span class="flex-grow-1">
+                          <span class="badge bg-warning-subtle text-warning fs-10 px-1.5 py-0.5 me-1">NTD mới</span>
+                          <b class="text-primary">{{ $pEmp->company_name ?: $pEmp->fullname }}</b>
+                          @if ($pEmp->company_name && $pEmp->fullname)
+                            <span class="text-muted fs-11">({{ $pEmp->fullname }})</span>
+                          @endif
+                          <div class="mt-1 fs-12">
+                            <span class="text-dark me-2"><i class="ti ti-phone text-success me-0.5"></i>{{ $pEmp->mobile ?: 'Chưa có SĐT' }}</span>
+                            <span class="text-muted"><i class="ti ti-mail text-secondary me-0.5"></i>{{ $pEmp->email }}</span>
+                          </div>
+                        </span>
+                        <span class="badge bg-danger-subtle text-danger fs-10 ms-2">Chờ duyệt</span>
+                      </div>
+                      <div class="fs-11 text-muted mt-1">{{ \Carbon\Carbon::parse($pEmp->created_at)->diffForHumans() }}</div>
                     </a>
                   @endforeach
                   @foreach ($pendingJobsList as $pJob)

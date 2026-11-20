@@ -10,6 +10,7 @@ class Job extends Model
   use HasFactory;
 
   protected $table = 'jobs';
+  protected $guarded = [];
 
   public function jobType()
   {

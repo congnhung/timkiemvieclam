@@ -21,10 +21,11 @@
   <div class="row">
     <div class="col-xl-12">
       <div class="card">
-        <div class="card-header border-bottom border-dashed">
-          <div class="row d-flex align-items-center">
-            <h4 class="header-title">Danh sách</h4>
-          </div>
+        <div class="card-header border-bottom border-dashed d-flex align-items-center justify-content-between flex-wrap gap-2">
+          <h4 class="header-title mb-0">Danh sách</h4>
+          <a href="{{ route('admin.export.applications', request()->query()) }}" class="btn btn-sm btn-outline-success fw-semibold">
+            <i class="ti ti-file-spreadsheet me-1"></i> Xuất Excel
+          </a>
         </div>
       </div>
       <div class="card-body">
@@ -35,7 +36,7 @@
                 <tr>
                   <th>ID</th>
                   <th>Công việc</th>
-                  <th>CV</th>
+                  <th>Hồ sơ</th>
                   <th>Ứng viên</th>
                   <th>Nhà tuyển dụng</th>
                   <th>Hình thức làm việc</th>
@@ -49,7 +50,7 @@
                   <tr>
                     <td>{{ $item->id }}</td>
                     <td>{{ $item->job->title }}</td>
-                    <td><a href="{{ route('download', $item->cv_path) }}">{!! file_get_contents(public_path('admin/icon/file-download.svg')) !!}</a></td>
+                    <td><span class="badge bg-light text-muted border" title="Bảo mật: Chỉ Nhà tuyển dụng được xem CV">Bảo mật</span></td>
                     <td>{{ $item->user->fullname }}</td>
                     <td>{{ $item->employer->fullname }}</td>
                     <td>{{ $item->job->jobType->name }}</td>

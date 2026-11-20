@@ -38,13 +38,24 @@
         </a>
       </li>
       <li class="side-nav-item">
-        <a href="{{ route('admin.job') }}" class="side-nav-link {{ request()->routeIs('admin.job*') || request()->routeIs('admin.edit.job*') ? 'active' : '' }}">
+        <a href="{{ route('admin.jobType') }}" class="side-nav-link {{ request()->routeIs('admin.jobType*') ? 'active' : '' }}">
+          <span class="menu-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9"></circle>
+              <polyline points="12 7 12 12 15 15"></polyline>
+            </svg>
+          </span>
+          <span class="menu-text"> Hình thức làm việc </span>
+        </a>
+      </li>
+      <li class="side-nav-item">
+        <a href="{{ route('admin.job') }}" class="side-nav-link {{ request()->routeIs('admin.job') || request()->routeIs('admin.job.*') || request()->routeIs('admin.edit.job*') ? 'active' : '' }}">
           <span class="menu-icon">
             {!! file_get_contents(public_path('admin/icon/briefcase-2.svg')) !!}
           </span>
           <span class="menu-text"> Việc làm </span>
           @php
-            $pendingJobs = $adminPendingJobsCount ?? \App\Models\Job::where('status', env('STATUS_PENDING', 0))->count();
+            $pendingJobs = $adminPendingJobsCount ?? 0;
           @endphp
           @if ($pendingJobs > 0)
             <span class="badge rounded-pill bg-danger ms-auto fs-11 px-2 py-0.5 fw-semibold" title="{{ $pendingJobs }} việc làm chờ duyệt">{{ $pendingJobs }}</span>
@@ -79,7 +90,7 @@
           </span>
           <span class="menu-text"> Nhà tuyển dụng </span>
           @php
-            $pendingEmployers = $adminPendingEmployersCount ?? \App\Models\User::where('role', 'employer')->where('status', 0)->count();
+            $pendingEmployers = $adminPendingEmployersCount ?? 0;
           @endphp
           @if ($pendingEmployers > 0)
             <span class="badge rounded-pill bg-danger ms-auto fs-11 px-2 py-0.5 fw-semibold" title="{{ $pendingEmployers }} nhà tuyển dụng chờ duyệt">{{ $pendingEmployers }}</span>
@@ -93,7 +104,7 @@
           </span>
           <span class="menu-text"> Ứng tuyển </span>
           @php
-            $pendingApplies = $adminPendingApplicationsCount ?? \App\Models\JobApply::where('status', env('STATUS_PENDING', 0))->count();
+            $pendingApplies = $adminPendingApplicationsCount ?? 0;
           @endphp
           @if ($pendingApplies > 0)
             <span class="badge rounded-pill bg-warning text-dark ms-auto fs-11 px-2 py-0.5 fw-semibold" title="{{ $pendingApplies }} hồ sơ chờ duyệt">{{ $pendingApplies }}</span>
@@ -101,19 +112,76 @@
         </a>
       </li>
       <li class="side-nav-item">
-        <a href="{{ route('admin.cv.index') }}" class="side-nav-link {{ request()->routeIs('admin.cv.*') ? 'active' : '' }}">
+        <a href="{{ route('admin.handbook.index') }}" class="side-nav-link {{ request()->routeIs('admin.handbook.*') ? 'active' : '' }}">
           <span class="menu-icon">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-              <polyline points="14 2 14 8 20 8"></polyline>
-              <line x1="16" y1="13" x2="8" y2="13"></line>
-              <line x1="16" y1="17" x2="8" y2="17"></line>
-              <polyline points="10 9 9 9 8 9"></polyline>
+              <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path>
+              <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path>
             </svg>
           </span>
-          <span class="menu-text"> Quản lý CV </span>
+          <span class="menu-text"> Cẩm nang nghề nghiệp </span>
         </a>
       </li>
+      <li class="side-nav-item">
+        <a href="{{ route('admin.reports') }}" class="side-nav-link {{ request()->routeIs('admin.reports*') ? 'active' : '' }}">
+          <span class="menu-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path>
+              <line x1="4" y1="22" x2="4" y2="15"></line>
+            </svg>
+          </span>
+          <span class="menu-text"> Báo cáo vi phạm </span>
+          @php
+            $pendingJobReportsCount = 0;
+            try {
+              $pendingJobReportsCount = \Illuminate\Support\Facades\DB::table('job_reports')
+                ->where('status', 'pending')
+                ->count();
+            } catch (\Throwable $e) {
+              $pendingJobReportsCount = 0;
+            }
+          @endphp
+          @if ($pendingJobReportsCount > 0)
+            <span class="badge rounded-pill bg-danger ms-auto fs-11 px-2 py-0.5 fw-semibold" title="{{ $pendingJobReportsCount }} báo cáo vi phạm chờ xử lý">{{ $pendingJobReportsCount }}</span>
+          @endif
+        </a>
+      </li>
+
+      <li class="side-nav-item">
+        <a href="{{ route('admin.userReports') }}" class="side-nav-link {{ request()->routeIs('admin.userReports*') ? 'active' : '' }}">
+          <span class="menu-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 18v-6a9 9 0 0 1 18 0v6"></path>
+              <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"></path>
+            </svg>
+          </span>
+          <span class="menu-text"> CSKH & Phản ánh </span>
+          @php
+            $pendingUserReportsCount = 0;
+            try {
+              $pendingUserReportsCount = \App\Models\UserReport::where('status', 0)->count();
+            } catch (\Throwable $e) {
+              $pendingUserReportsCount = 0;
+            }
+          @endphp
+          @if ($pendingUserReportsCount > 0)
+            <span class="badge rounded-pill bg-danger ms-auto fs-11 px-2 py-0.5 fw-semibold" title="{{ $pendingUserReportsCount }} phản ánh CSKH chờ xử lý">{{ $pendingUserReportsCount }}</span>
+          @endif
+        </a>
+      </li>
+
+      <li class="side-nav-item">
+        <a href="{{ route('admin.mbtiQuestions.index') }}" class="side-nav-link {{ request()->routeIs('admin.mbtiQuestions*') ? 'active' : '' }}">
+          <span class="menu-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10"></circle>
+              <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon>
+            </svg>
+          </span>
+          <span class="menu-text"> Trắc nghiệm MBTI </span>
+        </a>
+      </li>
+
       {{-- <li class="side-nav-item">
         <a data-bs-toggle="collapse" href="#sidebarHospital" aria-expanded="false" aria-controls="sidebarHospital"
           class="side-nav-link">

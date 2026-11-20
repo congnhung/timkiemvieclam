@@ -7,16 +7,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Poppins&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ asset('assets/user/css/toastr.min.css') }}" />
-    <link rel="stylesheet" href="{{ asset('assets/user/css/login_style.css') }}">
+    <link rel="stylesheet" href="{{ asset('assets/user/css/login_style.css') }}?v={{ time() }}">
 </head>
 
 <body>
     <div class="form-wrapper">
         <main class="form-side">
-            <a href="{{ route('home') }}" title="Logo">
-                <img src="{{ asset('assets/user/images/login/logo_web.png') }}" alt="Laplace Logo" class="logo">
+            <a href="{{ route('home') }}" title="Trang chủ TopWork">
+                <img src="{{ asset('assets/user/images/logo_web.jpg') }}" alt="TopWork Logo" class="logo">
             </a>
             <form class="my-form" action="{{ route('account.authenticate') }}" method="post">
                 @csrf

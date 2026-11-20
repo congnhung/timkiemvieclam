@@ -12420,9 +12420,10 @@ button.btn-outline-primary:focus,
 
 button.btn-outline-secondary,
 .btn.btn-outline-secondary {
-    border: 1px solid #ffffff;
-    color: #ffffff;
+    border: 1px solid #94a3b8;
+    color: #475569;
     font-size: 14px;
+    background-color: transparent;
 }
 
 button.btn-outline-secondary:hover,
@@ -12431,8 +12432,9 @@ button.btn-outline-secondary:focus,
 .btn.btn-outline-secondary:hover,
 .btn.btn-outline-secondary:active,
 .btn.btn-outline-secondary:focus {
-    background-color: #ffffff;
-    color: #242021;
+    background-color: #f1f5f9;
+    color: #1e293b;
+    border-color: #64748b;
 }
 
 button:focus,

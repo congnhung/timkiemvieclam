@@ -25,18 +25,25 @@
                   ? asset('assets/user/profile_picture/thumb/' . $job->user->image)
                   : asset('assets/user/images/logo_web.jpg');
             @endphp
-            <img src="{{ $companyLogo }}" alt="{{ $job->company_name }}" class="tw-detail-logo">
+            <a href="{{ route('company.detail', $job->user_id) }}" title="Xem trang công ty {{ $job->company_name }}">
+              <img src="{{ $companyLogo }}" alt="{{ $job->company_name }}" class="tw-detail-logo">
+            </a>
           </div>
 
           <!-- Job Info & Title -->
           <div class="flex-grow-1">
             <h1 class="tw-detail-title">{{ $job->title }}</h1>
 
-            <div class="tw-detail-company">
-              <span>{{ $job->company_name }}</span>
+            <div class="tw-detail-company d-flex flex-wrap align-items-center gap-2">
+              <a href="{{ route('company.detail', $job->user_id) }}" class="text-decoration-none fw-bold" style="color: var(--c-brand-dark, #00873c);">
+                <i class="fa fa-building-o me-1"></i>{{ $job->company_name }}
+              </a>
+              <a href="{{ route('company.detail', $job->user_id) }}" class="badge rounded-pill text-decoration-none" style="background: rgba(0, 177, 79, 0.12); color: #00873c; font-size: 11px; padding: 4px 10px; font-weight: 600;">
+                Xem trang công ty ➔
+              </a>
               @if (!empty($job->company_website))
-                <a href="{{ $job->company_website }}" target="_blank" class="small text-muted ms-2 text-decoration-none" title="Website công ty">
-                  [Website]
+                <a href="{{ $job->company_website }}" target="_blank" class="small text-muted text-decoration-none" title="Website công ty">
+                  <i class="fa fa-external-link"></i> Website
                 </a>
               @endif
             </div>
@@ -70,11 +77,18 @@
           </div>
 
           <!-- Top Actions -->
+          @php
+            $isJobExpired = ($job->status != 1) || ($daysLeft !== null && $daysLeft < 0);
+          @endphp
           <div class="tw-job-actions-wrap ms-md-auto mt-3 mt-md-0">
             @if (Auth::check() && Auth::user()->role === 'user')
               @if ($userHasApplied)
                 <button class="tw-btn-apply" disabled style="background: #94a3b8 !important; border-color: #94a3b8 !important; cursor: not-allowed; opacity: 0.9;">
                   <i class="fa fa-check-circle me-1"></i> Đã ứng tuyển
+                </button>
+              @elseif ($isJobExpired)
+                <button class="tw-btn-apply" disabled style="background: #64748b !important; border-color: #64748b !important; cursor: not-allowed; opacity: 0.9;">
+                  <i class="fa fa-ban me-1"></i> Đã hết hạn ứng tuyển
                 </button>
               @else
                 <button class="tw-btn-apply" data-bs-toggle="modal" data-bs-target="#applyJobModal">
@@ -166,6 +180,83 @@
             </div>
           </div>
 
+          <!-- AI CV MATCH SCORE CARD (TopCV Toppy AI Style) -->
+          @if (!empty($aiMatch))
+            <div class="tw-content-card mb-4" style="background: linear-gradient(135deg, #f0fdf4 0%, #ecfdf5 50%, #f0fdfa 100%); border: 1px solid #bbf7d0; box-shadow: 0 4px 15px rgba(0, 177, 79, 0.08);">
+              <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+                <div class="d-flex align-items-center gap-3">
+                  <div style="width: 48px; height: 48px; border-radius: 12px; background: #00b14f; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 22px; flex-shrink: 0; box-shadow: 0 4px 10px rgba(0, 177, 79, 0.25);">
+                    ✨
+                  </div>
+                  <div>
+                    <div class="d-flex align-items-center gap-2">
+                      <h5 class="fw-bold mb-0 text-dark" style="font-size: 15.5px;">TopWork AI Match Score</h5>
+                      <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-0.5" style="font-size: 11px;">
+                        {{ $aiMatch['data']['match_level'] ?? 'Phù hợp' }}
+                      </span>
+                    </div>
+                    <p class="text-muted small mb-0 mt-0.5" style="font-size: 12.5px;">
+                      Độ phù hợp giữa hồ sơ của bạn và công việc này: <strong class="text-success" style="font-size: 14.5px;">{{ $aiMatch['score'] }}%</strong>
+                    </p>
+                  </div>
+                </div>
+
+                <div class="d-flex align-items-center gap-3">
+                  <div style="min-width: 130px;">
+                    <div class="progress" style="height: 9px; border-radius: 999px; background: #dcfce7;">
+                      <div class="progress-bar bg-success progress-bar-striped progress-bar-animated" role="progressbar" style="width: {{ $aiMatch['score'] }}%;" aria-valuenow="{{ $aiMatch['score'] }}" aria-valuemin="0" aria-valuemax="100"></div>
+                    </div>
+                  </div>
+                  <button type="button" class="btn btn-sm btn-outline-success fw-semibold text-nowrap rounded-pill px-3" style="font-size: 12px;" data-bs-toggle="collapse" data-bs-target="#aiMatchDetailsCollapse">
+                    Xem chi tiết ▾
+                  </button>
+                </div>
+              </div>
+
+              <div class="collapse" id="aiMatchDetailsCollapse">
+                <div class="pt-3 mt-3 border-top border-success-subtle">
+                  @if (!empty($aiMatch['data']['summary']))
+                    <p class="text-dark small mb-3 fst-italic" style="font-size: 13px;">
+                      <i class="fa fa-quote-left text-muted me-1.5"></i>{{ $aiMatch['data']['summary'] }}
+                    </p>
+                  @endif
+
+                  <div class="row g-3">
+                    @if (!empty($aiMatch['data']['strengths']))
+                      <div class="col-md-6">
+                        <div class="p-2.5 rounded-3 bg-white border border-success-subtle h-100">
+                          <strong class="text-success small mb-1.5 d-block" style="font-size: 12.5px;">
+                            Điểm mạnh của bạn:
+                          </strong>
+                          <ul class="mb-0 ps-3 small text-muted" style="font-size: 12px; line-height: 1.6;">
+                            @foreach ($aiMatch['data']['strengths'] as $st)
+                              <li>{{ $st }}</li>
+                            @endforeach
+                          </ul>
+                        </div>
+                      </div>
+                    @endif
+
+                    @if (!empty($aiMatch['data']['missing_skills']))
+                      <div class="col-md-6">
+                        <div class="p-2.5 rounded-3 bg-white border border-warning-subtle h-100">
+                          <strong class="small mb-1.5 d-block" style="font-size: 12.5px; color: #d97706 !important;">
+                            Gợi ý trau dồi thêm:
+                          </strong>
+                          <ul class="mb-0 ps-3 small text-muted" style="font-size: 12px; line-height: 1.6;">
+                            @foreach ($aiMatch['data']['missing_skills'] as $ms)
+                              <li>{{ $ms }}</li>
+                            @endforeach
+                          </ul>
+                        </div>
+                      </div>
+                    @endif
+                  </div>
+                </div>
+              </div>
+            </div>
+          @endif
+
           <!-- JOB DESCRIPTION CARD -->
           <div class="tw-content-card">
             <div class="mb-5">
@@ -253,11 +344,15 @@
                 @if (Auth::check() && Auth::user()->role === 'user')
                   @if ($userHasApplied)
                     <button class="tw-btn tw-btn-outline" disabled>Đã nộp đơn</button>
+                  @elseif ($isJobExpired)
+                    <button class="tw-btn tw-btn-outline text-danger border-danger" disabled>Đã hết hạn ứng tuyển</button>
                   @else
                     <button class="tw-btn tw-btn-primary" data-bs-toggle="modal" data-bs-target="#applyJobModal">
                       Nộp hồ sơ ngay
                     </button>
                   @endif
+                @elseif ($isJobExpired)
+                  <button class="tw-btn tw-btn-outline text-muted" disabled>Đã hết hạn ứng tuyển</button>
                 @else
                   <a href="{{ route('account.login') }}" class="tw-btn tw-btn-primary">
                     Đăng nhập để nộp đơn
@@ -273,9 +368,17 @@
           <!-- 1. THÔNG TIN DOANH NGHIỆP -->
           <div class="tw-content-card">
             <div class="text-center pb-3 border-bottom mb-3">
-              <img src="{{ $companyLogo }}" alt="{{ $job->company_name }}" class="tw-job-logo mb-2" style="width: 56px; height: 56px;">
-              <h5 class="fw-bold mb-1" style="color: var(--c-text);">{{ $job->company_name }}</h5>
-              <span class="text-muted small" style="font-size: var(--text-xs);">Nhà tuyển dụng xác thực</span>
+              <a href="{{ route('company.detail', $job->user_id) }}" class="d-inline-block">
+                <img src="{{ $companyLogo }}" alt="{{ $job->company_name }}" class="tw-job-logo mb-2 shadow-xs" style="width: 60px; height: 60px; object-fit: cover; border-radius: 12px; border: 1px solid #e2e8f0;">
+              </a>
+              <h5 class="fw-bold mb-1">
+                <a href="{{ route('company.detail', $job->user_id) }}" class="text-decoration-none text-dark" style="transition: color 0.2s;">
+                  {{ $job->company_name }}
+                </a>
+              </h5>
+              <span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size: 11px;">
+                <i class="fa fa-check-circle me-1"></i> Doanh nghiệp xác thực
+              </span>
             </div>
 
             <div class="d-flex flex-column gap-3 mb-4" style="font-size: var(--text-sm);">
@@ -302,20 +405,31 @@
             </div>
 
             <div class="d-flex flex-column gap-2">
+              <a href="{{ route('company.detail', $job->user_id) }}" class="tw-btn tw-btn-primary w-100 text-center d-flex align-items-center justify-content-center gap-1.5 shadow-sm">
+                <i class="fa fa-building"></i> Xem trang công ty & Việc làm
+              </a>
+
               @if (Auth::check() && Auth::user()->role === 'user')
-                <button type="button" class="tw-btn tw-btn-primary w-100 text-center btn-open-chat"
+                <button type="button" class="tw-btn tw-btn-outline w-100 text-center btn-open-chat"
                   data-job-id="{{ $job->id }}">
                   <i class="fa fa-comments me-1"></i> Nhắn tin với Nhà tuyển dụng
                 </button>
               @elseif (!Auth::check())
-                <a href="{{ route('account.login') }}" class="tw-btn tw-btn-primary w-100 text-center">
+                <a href="{{ route('account.login') }}" class="tw-btn tw-btn-outline w-100 text-center">
                   <i class="fa fa-comments me-1"></i> Nhắn tin với Nhà tuyển dụng
                 </a>
               @endif
+            </div>
 
-              <a href="{{ route('jobs', ['keyword' => $job->company_name]) }}" class="tw-btn tw-btn-outline w-100 text-center">
-                Xem tất cả việc làm của công ty
-              </a>
+            <div class="pt-3 mt-3 border-top d-flex align-items-center justify-content-between gap-2">
+              <span class="text-muted" style="font-size: 12px;">
+                <i class="fa fa-shield text-success me-1"></i>Tin có dấu hiệu bất thường?
+              </span>
+              <button type="button" class="btn btn-sm rounded-pill px-3 py-1 fw-semibold text-nowrap"
+                style="font-size: 12px; background: #fef2f2; color: #dc2626; border: 1px solid #fecaca;"
+                data-bs-toggle="modal" data-bs-target="#reportJobModal">
+                <i class="fa fa-flag-o me-1"></i> Báo cáo tin vi phạm
+              </button>
             </div>
           </div>
 
@@ -370,8 +484,12 @@
 
   <!-- APPLY JOB MODAL -->
   @if (Auth::check() && Auth::user()->role === 'user')
+    <style>
+      #applyJobModal { z-index: 2100 !important; }
+      .modal-backdrop { z-index: 2050 !important; }
+    </style>
     <div class="modal fade" id="applyJobModal" tabindex="-1" aria-labelledby="applyJobModalLabel" aria-hidden="true">
-      <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-dialog modal-dialog-scrollable" style="max-width: 560px; margin: 75px auto 30px;">
         <div class="modal-content" style="border-radius: var(--r-lg); border: 1px solid var(--c-border); box-shadow: var(--shadow-lg);">
           <div class="modal-header border-bottom pb-3">
             <h5 class="modal-title fw-bold" id="applyJobModalLabel">
@@ -468,6 +586,22 @@
                   </div>
                 </div>
               </div>
+
+              <!-- THƯ GIỚI THIỆU (COVER LETTER - CHUẨN TOPCV) -->
+              <div class="tw-form-group mt-3 pt-2 border-top">
+                <div class="d-flex justify-content-between align-items-center mb-1.5">
+                  <label for="cover_letter" class="fw-bold text-dark mb-0" style="font-size: 13px;">
+                    <i class="fa fa-pencil-square-o text-success me-1"></i> Thư giới thiệu <span class="text-muted fw-normal">(Không bắt buộc)</span>
+                  </label>
+                  <button type="button" class="btn btn-sm py-0.5 px-2 rounded-pill" onclick="fillSampleCoverLetter()"
+                    style="font-size: 11.5px; background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; font-weight: 600;">
+                    <i class="fa fa-magic me-1"></i> Điền mẫu gợi ý nhanh
+                  </button>
+                </div>
+                <textarea class="form-control" id="cover_letter" name="cover_letter" rows="4"
+                  placeholder="Một thư giới thiệu ngắn gọn, chỉn chu sẽ giúp bạn gây ấn tượng mạnh hơn với Nhà tuyển dụng..."
+                  style="font-size: 13px; border-color: #cbd5e1;"></textarea>
+              </div>
             </form>
           </div>
 
@@ -481,6 +615,83 @@
       </div>
     </div>
   @endif
+
+  <!-- REPORT JOB VIOLATION MODAL -->
+  <style>
+    #reportJobModal { z-index: 2100 !important; }
+    .modal-backdrop { z-index: 2050 !important; }
+  </style>
+  <div class="modal fade" id="reportJobModal" tabindex="-1" aria-labelledby="reportJobModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 540px;">
+      <div class="modal-content" style="border-radius: var(--r-lg, 14px); border: 1px solid var(--c-border, #e2e8f0); box-shadow: var(--shadow-lg);">
+        <div class="modal-header border-bottom pb-3">
+          <h5 class="modal-title fw-bold text-dark" id="reportJobModalLabel">
+            <i class="fa fa-flag text-danger me-1.5"></i> Báo cáo tin tuyển dụng vi phạm
+          </h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+
+        <form id="reportJobForm" onsubmit="event.preventDefault(); submitJobReport();">
+          <div class="modal-body p-4">
+            <input type="hidden" name="job_id" value="{{ $job->id }}">
+            @csrf
+
+            <div class="p-3 rounded-3 mb-3" style="background: #fef2f2; border: 1px solid #fecaca; font-size: 12.5px; color: #991b1b;">
+              <i class="fa fa-info-circle me-1"></i>
+              Báo cáo của bạn được bảo mật và gửi trực tiếp tới Ban quản trị <strong>TopWork</strong> để kiểm tra tin:
+              <strong>{{ $job->title }}</strong> ({{ $job->company_name }}).
+            </div>
+
+            <div class="row g-2 mb-3">
+              <div class="col-md-6">
+                <label for="reporter_name" class="form-label small fw-semibold mb-1">Họ và tên của bạn</label>
+                <input type="text" class="form-control" id="reporter_name" name="reporter_name"
+                  value="{{ Auth::check() ? Auth::user()->fullname : '' }}"
+                  placeholder="Nhập họ tên (không bắt buộc)" style="font-size: 13px;">
+              </div>
+              <div class="col-md-6">
+                <label for="reporter_email" class="form-label small fw-semibold mb-1">Email liên hệ</label>
+                <input type="email" class="form-control" id="reporter_email" name="reporter_email"
+                  value="{{ Auth::check() ? Auth::user()->email : '' }}"
+                  placeholder="email@example.com" style="font-size: 13px;">
+              </div>
+            </div>
+
+            <div class="mb-3">
+              <label for="report_reason" class="form-label small fw-semibold mb-1">
+                Lý do báo cáo <span class="text-danger">*</span>
+              </label>
+              <select class="form-select" id="report_reason" name="reason" required style="font-size: 13px;">
+                <option value="">-- Chọn lý do vi phạm --</option>
+                <option value="Nghi ngờ lừa đảo / Thu phí ứng viên">Nghi ngờ lừa đảo / Thu phí ứng viên</option>
+                <option value="Thông tin việc làm / mức lương sai sự thật">Thông tin việc làm / mức lương sai sự thật</option>
+                <option value="Giả mạo thương hiệu doanh nghiệp">Giả mạo thương hiệu doanh nghiệp</option>
+                <option value="Nội dung phản cảm / Vi phạm pháp luật">Nội dung phản cảm / Vi phạm pháp luật</option>
+                <option value="Tin đăng trùng lặp / Spam">Tin đăng trùng lặp / Spam</option>
+                <option value="Lý do khác">Lý do khác</option>
+              </select>
+            </div>
+
+            <div class="mb-1">
+              <label for="report_details" class="form-label small fw-semibold mb-1">
+                Mô tả chi tiết dấu hiệu vi phạm <span class="text-danger">*</span>
+              </label>
+              <textarea class="form-control" id="report_details" name="details" rows="4" required
+                placeholder="Vui lòng cung cấp thêm thông tin cụ thể (ví dụ: yêu cầu nộp phí giữ chỗ, địa chỉ ảo, liên hệ qua kênh đáng ngờ...)"
+                style="font-size: 13px;"></textarea>
+            </div>
+          </div>
+
+          <div class="modal-footer border-top pt-3">
+            <button type="button" class="tw-btn tw-btn-outline" data-bs-dismiss="modal">Hủy</button>
+            <button type="submit" id="btnSubmitReport" class="btn btn-danger fw-semibold px-4" style="border-radius: 8px; font-size: 13.5px;">
+              <i class="fa fa-paper-plane me-1"></i> Gửi báo cáo
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
 
   <!-- Loading overlay -->
   <div id="loading-overlay"
@@ -504,6 +715,18 @@
         $('#section_cv_online').slideUp(150);
         $('#section_cv_upload').slideDown(150);
       }
+    }
+
+    function fillSampleCoverLetter() {
+      var candidateName = @json(Auth::user()->fullname ?? 'Ứng viên');
+      var jobTitle = @json(strip_tags($job->title));
+      var companyName = @json($job->company_name ?? 'Quý công ty');
+      var sample = "Kính gửi Bộ phận Tuyển dụng " + companyName + ",\n\n"
+        + "Qua nền tảng TopWork, tôi được biết Quý công ty đang tuyển dụng vị trí " + jobTitle + ". "
+        + "Với kiến thức chuyên môn và tinh thần trách nhiệm cao, tôi tin rằng mình có thể đáp ứng tốt các yêu cầu công việc và đóng góp tích cực cho đội ngũ.\n\n"
+        + "Rất mong có cơ hội được trao đổi chi tiết hơn trong buổi phỏng vấn. Trân trọng cảm ơn!\n"
+        + candidateName;
+      $('#cover_letter').val(sample).focus();
     }
 
     $(document).ready(function() {
@@ -605,6 +828,48 @@
         },
         error: function() {
           toastr.error("Có lỗi xảy ra, vui lòng thử lại.");
+        }
+      });
+    }
+
+    function submitJobReport() {
+      var reason = $.trim($('#report_reason').val());
+      var details = $.trim($('#report_details').val());
+
+      if (!reason) {
+        toastr.warning('Vui lòng chọn lý do báo cáo vi phạm.');
+        $('#report_reason').focus();
+        return;
+      }
+      if (!details) {
+        toastr.warning('Vui lòng nhập mô tả chi tiết dấu hiệu vi phạm.');
+        $('#report_details').focus();
+        return;
+      }
+
+      var $btn = $('#btnSubmitReport');
+      var origHtml = $btn.html();
+      $btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin me-1"></i> Đang gửi...');
+
+      $.ajax({
+        url: '{{ route('job.report') }}',
+        type: 'POST',
+        dataType: 'json',
+        data: $('#reportJobForm').serialize(),
+        success: function(response) {
+          $btn.prop('disabled', false).html(origHtml);
+          if (response.status === true) {
+            toastr.success(response.message || 'Đã gửi báo cáo vi phạm tới Ban quản trị TopWork!');
+            $('#reportJobModal').modal('hide');
+            $('#report_reason').val('');
+            $('#report_details').val('');
+          } else {
+            toastr.error(response.message || 'Không thể gửi báo cáo. Vui lòng kiểm tra lại thông tin.');
+          }
+        },
+        error: function() {
+          $btn.prop('disabled', false).html(origHtml);
+          toastr.error('Có lỗi xảy ra khi gửi báo cáo. Vui lòng thử lại sau!');
         }
       });
     }

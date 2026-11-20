@@ -24,14 +24,18 @@ class JobController extends Controller
     if ($request->has('status') && $request->status !== '' && $request->status !== 'all') {
       $jobs = $jobs->where('status', $request->status);
     }
+    if ($request->get('vip') == '1') {
+      $jobs = $jobs->where('isFeatured', 1);
+    }
     $jobs = $jobs->with('career')->paginate(7)->withQueryString();
 
     $pendingCount = Job::where('status', env('STATUS_PENDING', 0))->count();
     $approvedCount = Job::where('status', env('STATUS_APPROVED', 1))->count();
     $lockedCount = Job::where('status', env('STATUS_LOCKED', 2))->count();
+    $vipCount = Job::where('isFeatured', 1)->count();
     $allCount = Job::count();
 
-    return view('admin.job.list', compact('jobs', 'pendingCount', 'approvedCount', 'lockedCount', 'allCount'));
+    return view('admin.job.list', compact('jobs', 'pendingCount', 'approvedCount', 'lockedCount', 'vipCount', 'allCount'));
   }
   public function editJob($id)
   {
@@ -90,6 +94,7 @@ class JobController extends Controller
     );
     if ($validator->passes()) {
       $job = Job::find($id);
+      $wasApprovedBefore = ((int) $job->status === 1);
       $job->title = $request->title;
       $job->company_name = $request->company_name;
       $job->salary = !empty($request->salary) ? trim($request->salary) : 'Thỏa thuận';
@@ -124,6 +129,38 @@ class JobController extends Controller
       $job->location_detail = $request->location_detail;
       $job->company_website = $request->company_website;
       $job->save();
+
+      // Khi Admin vừa duyệt tin (status chuyển sang 1), thông báo cho tất cả ứng viên đang theo dõi công ty này
+      if (!$wasApprovedBefore && (int) $job->status === 1 && !empty($job->user_id)) {
+        try {
+          $employerId = (int) $job->user_id;
+          $employer = \App\Models\User::find($employerId);
+          $companyName = $job->company_name ?: ($employer->company_name ?? 'Doanh nghiệp');
+
+          $followerIds = \App\Models\CompanyFollower::where('employer_id', $employerId)->pluck('user_id');
+          foreach ($followerIds as $followerId) {
+            \DB::table('notifications')->insert([
+              'id' => (string) \Illuminate\Support\Str::uuid(),
+              'type' => 'new_company_job',
+              'notifiable_type' => \App\Models\User::class,
+              'notifiable_id' => $followerId,
+              'data' => json_encode([
+                'employer_id' => $employerId,
+                'company_name' => $companyName,
+                'employer_image' => $employer->image ?? null,
+                'job_id' => $job->id,
+                'job_title' => $job->title,
+                'message' => "Công ty bạn đang theo dõi ({$companyName}) vừa đăng tuyển vị trí mới: {$job->title}",
+              ], JSON_UNESCAPED_UNICODE),
+              'read_at' => null,
+              'created_at' => now(),
+              'updated_at' => now(),
+            ]);
+          }
+        } catch (\Throwable $e) {
+        }
+      }
+
       toastr()->success('Cập nhật thành công.', ' ');
       return redirect()->route('admin.job');
     } else {

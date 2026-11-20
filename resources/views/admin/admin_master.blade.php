@@ -9,6 +9,9 @@
     <!-- App favicon -->
     <link rel="shortcut icon" href="{{ asset('admin/images/favicon.ico') }}">
 
+    <!-- Preload Critical Icon Font -->
+    <link rel="preload" href="{{ asset('admin/fonts/tabler-icons3026.woff2?v3.4.0') }}" as="font" type="font/woff2" crossorigin>
+
     <!-- Theme Config Js -->
     <script src="{{ asset('admin/js/config.js') }}"></script>
 
@@ -19,21 +22,31 @@
 
     <!-- App css -->
     <link href="{{ asset('admin/css/app.min.css') }}" rel="stylesheet" type="text/css" id="app-style" />
-    <link href="{{ asset('admin/css/app.css') }}" rel="stylesheet" type="text/css" id="app-style" />
+    <link href="{{ asset('admin/css/app.css') }}" rel="stylesheet" type="text/css" />
 
-    <link href="{{ asset('admin/vendor/sweetalert2/sweetalert2.min.css') }}" rel="stylesheet" type="text/css"
-      id="app-style" />
+    <link href="{{ asset('admin/vendor/sweetalert2/sweetalert2.min.css') }}" rel="stylesheet" type="text/css" />
 
-    <!-- Google Fonts: Lexend -->
+    <!-- Google Fonts: Lexend (Optimized weights & font-display: swap) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
-      *, html, body, button, input, select, textarea, h1, h2, h3, h4, h5, h6, p, span, a, label, table, th, td {
-        font-family: 'Lexend', -apple-system, BlinkMacSystemFont, sans-serif !important;
+      body, html {
+        font-family: 'Lexend', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif !important;
       }
-      [class^="ti-"], [class*=" ti-"], .ti, iconify-icon, .iconify {
-        font-family: "tabler-icons" !important;
+      button, input, select, textarea {
+        font-family: inherit;
+      }
+      .ti, [class^="ti-"], [class*=" ti-"] {
+        font-family: 'tabler-icons' !important;
+        font-style: normal;
+        font-weight: 400;
+        font-variant: normal;
+        text-transform: none;
+        line-height: 1;
+        display: inline-block;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
       }
     </style>
 
@@ -75,21 +88,23 @@
     <script src="{{ asset('admin/vendor/sweetalert2/sweetalert2.min.js') }}"></script>
     <script src="{{ asset('assets/user/trumbowyg/trumbowyg.min.js') }}"></script>
     <script>
-      $('.textarea').trumbowyg({
-        btns: [
-          ['viewHTML'],
-          ['undo', 'redo'],
-          ['formatting'],
-          ['strong', 'em', 'del'],
-          ['superscript', 'subscript'],
-          ['link'],
-          ['justifyLeft', 'justifyCenter', 'justifyRight', 'justifyFull'],
-          ['unorderedList', 'orderedList'],
-          ['horizontalRule'],
-          ['removeformat'],
-          ['fullscreen']
-        ]
-      });
+      if ($('.textarea').length > 0) {
+        $('.textarea').trumbowyg({
+          btns: [
+            ['viewHTML'],
+            ['undo', 'redo'],
+            ['formatting'],
+            ['strong', 'em', 'del'],
+            ['superscript', 'subscript'],
+            ['link'],
+            ['justifyLeft', 'justifyCenter', 'justifyRight', 'justifyFull'],
+            ['unorderedList', 'orderedList'],
+            ['horizontalRule'],
+            ['removeformat'],
+            ['fullscreen']
+          ]
+        });
+      }
     </script>
     @yield('customJs')
   </body>

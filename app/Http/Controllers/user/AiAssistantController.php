@@ -104,13 +104,17 @@ class AiAssistantController extends Controller
             'is_read' => true,
         ]);
 
+        $structuredData = $this->findStructuredJobsForMessage($message);
+
         return response()->json([
             'status' => true,
             'source' => $source,
             'session_id' => $sessionId,
             'user_message_id' => $userMsg->id,
             'ai_message_id' => $aiMsg->id,
-            'reply' => $response
+            'reply' => $response,
+            'jobs' => $structuredData['jobs'],
+            'filter_params' => $structuredData['filter_params'],
         ]);
     }
 
@@ -250,11 +254,11 @@ class AiAssistantController extends Controller
 
         // 2. Trường hợp: Tư vấn viết CV / sửa CV
         if (Str::contains($lower, ['cv', 'hồ sơ', 'kinh nghiệm', 'mục tiêu', 'viết cv', 'tạo cv', 'sửa cv'])) {
-            return "💡 **Bí quyết viết CV nổi bật chuẩn TopCV (Không bị văn mẫu AI):**\n\n"
-                . "1. **Áp dụng công thức Google XYZ:** *\"Đạt được [X], đo lường bằng con số [Y], thông qua hành động/công nghệ [Z]\"*.\n"
-                . "2. **Thêm số liệu đo lường:** Thay vì ghi *\"Làm trang web\"*, hãy ghi *\"Xây dựng hệ thống Core API phục vụ 100.000 users/tháng, tối ưu tốc độ tải trang nhanh hơn 65%\"*.\n"
-                . "3. **Tránh từ ngữ sáo rỗng:** Bỏ ngay các từ như *\"chăm chỉ\", \"nhiệt huyết cống hiến\", \"người năng động\"*.\n\n"
-                . "👉 Bạn có thể trải nghiệm ngay công cụ **[Trình tạo CV Online](/cv-builder)** của TopWork với sẵn 3 mẫu nội dung thực chiến và xuất file PDF chuẩn A4 hoàn toàn miễn phí!";
+            return "💡 **Bí quyết viết CV nổi bật, thu hút nhà tuyển dụng:**\n\n"
+                . "1. **Làm nổi bật thành tích bằng số liệu cụ thể:** Nêu rõ kết quả đạt được, đo lường bằng con số thực tế qua các hành động hoặc dự án đã làm.\n"
+                . "2. **Thêm kỹ năng & công cụ chuyên môn:** Nêu rõ các phần mềm, kỹ năng thực hành bạn đã sử dụng thành thạo.\n"
+                . "3. **Tránh từ ngữ sáo rỗng:** Bỏ các từ chung chung như *\"chăm chỉ\", \"nhiệt huyết\", \"năng động\"* mà hãy chứng minh bằng dự án thực tế.\n\n"
+                . "👉 Bạn có thể trải nghiệm ngay công cụ **[Trình tạo CV Online](/cv-builder)** của TopWork để tạo ngay bản CV đẹp mắt và chuẩn chỉnh!";
         }
 
         // 3. Trường hợp: Luyện phỏng vấn / Câu hỏi phỏng vấn
@@ -288,5 +292,146 @@ class AiAssistantController extends Controller
             . "• Gõ: **\"Cách viết CV chuẩn\"** để nhận mẹo viết CV có số liệu thực chiến.\n"
             . "• Gõ: **\"Câu hỏi phỏng vấn [Vị trí]\"** để luyện tập trả lời phỏng vấn.\n\n"
             . "Hoặc bạn có thể truy cập [**Trình tạo CV Online**](/cv-builder) để tạo ngay bản CV đẹp mắt nhé!";
+    }
+
+    /**
+     * Tìm danh sách việc làm có cấu trúc và tham số bộ lọc từ câu chat của người dùng
+     */
+    public function findStructuredJobsForMessage(string $msg): array
+    {
+        $lower = mb_strtolower($msg, 'UTF-8');
+        
+        // 1. Nhận diện địa điểm (Tỉnh/Thành)
+        $matchedProvince = null;
+        $provincesMap = [
+            'hà nội' => 'Thành phố Hà Nội',
+            'hồ chí minh' => 'Thành phố Hồ Chí Minh',
+            'tp.hcm' => 'Thành phố Hồ Chí Minh',
+            'tphcm' => 'Thành phố Hồ Chí Minh',
+            'sài gòn' => 'Thành phố Hồ Chí Minh',
+            'đà nẵng' => 'Thành phố Đà Nẵng',
+            'hải phòng' => 'Thành phố Hải Phòng',
+            'cần thơ' => 'Thành phố Cần Thơ',
+            'bình dương' => 'Tỉnh Bình Dương',
+            'đồng nai' => 'Tỉnh Đồng Nai',
+            'bắc ninh' => 'Tỉnh Bắc Ninh',
+            'quảng ninh' => 'Tỉnh Quảng Ninh',
+            'khánh hòa' => 'Tỉnh Khánh Hòa',
+            'nha trang' => 'Tỉnh Khánh Hòa',
+            'bà rịa' => 'Tỉnh Bà Rịa - Vũng Tàu',
+            'vũng tàu' => 'Tỉnh Bà Rịa - Vũng Tàu',
+            'huế' => 'Tỉnh Thừa Thiên Huế',
+            'thừa thiên huế' => 'Tỉnh Thừa Thiên Huế',
+        ];
+        foreach ($provincesMap as $key => $provFullName) {
+            if (Str::contains($lower, $key)) {
+                $matchedProvince = $provFullName;
+                break;
+            }
+        }
+
+        // 2. Nhận diện khoảng lương (khớp chuẩn với bộ lọc JobsController)
+        $matchedSalaryRange = null;
+        if (preg_match('/dưới\s*10|nhỏ hơn\s*10|<\s*10/u', $lower)) {
+            $matchedSalaryRange = 'under_10';
+        } elseif (preg_match('/10\s*(-|đến|tới)\s*15/u', $lower)) {
+            $matchedSalaryRange = '10_15';
+        } elseif (preg_match('/15\s*(-|đến|tới)\s*20/u', $lower)) {
+            $matchedSalaryRange = '15_20';
+        } elseif (preg_match('/20\s*(-|đến|tới)\s*25/u', $lower)) {
+            $matchedSalaryRange = '20_25';
+        } elseif (preg_match('/trên\s*(15|20|25|30)|>\s*(15|20|25|30)|cao/u', $lower)) {
+            $matchedSalaryRange = 'above_25';
+        } elseif (preg_match('/thương lượng|thỏa thuận/u', $lower)) {
+            $matchedSalaryRange = 'negotiable';
+        }
+
+        // 3. Tách từ khóa công việc / kỹ năng
+        $stopwords = [
+            'tìm việc làm', 'tìm việc', 'việc làm', 'tuyển dụng', 'tìm cho mình', 'tìm giúp', 
+            'có việc', 'nào không', 'ở đâu', 'cho tôi', 'vị trí', 'ở hà nội', 'tại hà nội', 
+            'ở tphcm', 'tại tphcm', 'ở hồ chí minh', 'tại hồ chí minh', 'ở sài gòn', 'tại sài gòn',
+            'ở đà nẵng', 'tại đà nẵng', 'hà nội', 'hồ chí minh', 'tphcm', 'đà nẵng',
+            'lương trên 15 triệu', 'lương trên 20 triệu', 'lương 15 triệu', 'lương 20 triệu', 
+            'lương cao', 'mới nhất', 'hot', 'hôm nay', 'tại', 'ở', 'với'
+        ];
+        $cleanKeyword = $lower;
+        foreach ($stopwords as $stop) {
+            $cleanKeyword = str_replace($stop, ' ', $cleanKeyword);
+        }
+        $cleanKeyword = trim(preg_replace('/\s+/', ' ', $cleanKeyword));
+
+        // 4. Truy vấn CSDL Jobs
+        $jobsQuery = Job::with('jobType')->where('status', 1);
+
+        if (!empty($cleanKeyword) && mb_strlen($cleanKeyword) >= 2) {
+            // Thử tìm chính xác cả cụm từ trước
+            $exactMatchedCount = (clone $jobsQuery)->where(function($q) use ($cleanKeyword) {
+                $q->where('title', 'like', '%' . $cleanKeyword . '%')
+                  ->orWhere('keywords', 'like', '%' . $cleanKeyword . '%')
+                  ->orWhere('company_name', 'like', '%' . $cleanKeyword . '%')
+                  ->orWhere('description', 'like', '%' . $cleanKeyword . '%');
+            })->count();
+
+            if ($exactMatchedCount > 0) {
+                $jobsQuery->where(function($q) use ($cleanKeyword) {
+                    $q->where('title', 'like', '%' . $cleanKeyword . '%')
+                      ->orWhere('keywords', 'like', '%' . $cleanKeyword . '%')
+                      ->orWhere('company_name', 'like', '%' . $cleanKeyword . '%')
+                      ->orWhere('description', 'like', '%' . $cleanKeyword . '%');
+                });
+            } else {
+                // Nếu cụm từ dài không có, tách các từ đơn quan trọng (>= 2 ký tự) để tìm kiếm mở rộng
+                $words = array_filter(explode(' ', $cleanKeyword));
+                $jobsQuery->where(function($q) use ($words) {
+                    foreach ($words as $w) {
+                        if (mb_strlen($w) >= 2) {
+                            $q->orWhere('title', 'like', '%' . $w . '%')
+                              ->orWhere('keywords', 'like', '%' . $w . '%')
+                              ->orWhere('description', 'like', '%' . $w . '%');
+                        }
+                    }
+                });
+            }
+        }
+
+        if (!empty($matchedProvince)) {
+            $jobsQuery->where(function($q) use ($matchedProvince) {
+                $q->where('province', 'like', '%' . $matchedProvince . '%')
+                  ->orWhere('location_detail', 'like', '%' . $matchedProvince . '%');
+            });
+        }
+
+        $jobs = $jobsQuery->orderBy('isFeatured', 'desc')->orderBy('created_at', 'desc')->take(4)->get();
+
+        // Dự phòng: nếu tìm theo từ khóa không có, lấy 3 việc nổi bật gần nhất
+        if ($jobs->isEmpty()) {
+            $jobs = Job::with('jobType')->where('status', 1)
+                ->orderBy('isFeatured', 'desc')
+                ->orderBy('created_at', 'desc')
+                ->take(3)
+                ->get();
+        }
+
+        $formattedJobs = $jobs->map(function ($job) {
+            return [
+                'id' => $job->id,
+                'title' => $job->title,
+                'company_name' => $job->company_name,
+                'salary' => !empty($job->salary) ? $job->salary : 'Thỏa thuận',
+                'province' => !empty($job->province) ? $job->province : 'Toàn quốc',
+                'job_type' => $job->jobType ? $job->jobType->name : 'Toàn thời gian',
+                'detail_url' => route('jobDetail', $job->id),
+            ];
+        })->toArray();
+
+        return [
+            'jobs' => $formattedJobs,
+            'filter_params' => [
+                'keyword' => $cleanKeyword,
+                'province' => $matchedProvince ?? '',
+                'salary_range' => $matchedSalaryRange ?? '',
+            ]
+        ];
     }
 }

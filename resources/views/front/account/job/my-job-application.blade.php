@@ -1,6 +1,18 @@
 @extends('front.layouts.app')
 
 @section('main')
+<style>
+  .modal {
+    z-index: 2100 !important;
+  }
+  .modal-backdrop {
+    z-index: 2050 !important;
+  }
+  .tw-interview-modal-dialog {
+    max-width: 500px;
+    margin: 85px auto 30px !important;
+  }
+</style>
   <section class="tw-section tw-section-alt" style="padding-top: var(--sp-6);">
     <div class="container">
       
@@ -40,63 +52,174 @@
               <table class="table align-middle" style="font-size: var(--text-sm);">
                 <thead class="table-light">
                   <tr>
-                    <th scope="col" class="fw-semibold">Vị trí ứng tuyển</th>
+                    <th scope="col" class="fw-semibold" style="min-width: 200px;">Vị trí ứng tuyển</th>
                     <th scope="col" class="fw-semibold">Ngày nộp</th>
                     <th scope="col" class="fw-semibold">Tổng hồ sơ</th>
-                    <th scope="col" class="fw-semibold">Trạng thái</th>
+                    <th scope="col" class="fw-semibold" style="min-width: 320px;">Tiến trình ứng tuyển</th>
                     <th scope="col" class="text-end fw-semibold">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody>
                   @if ($jobApplications->isNotEmpty())
                     @foreach ($jobApplications as $jobApplication)
-                      <form id="remove-jobApplication-form-{{ $jobApplication->id }}" action="{{ route('account.removeJobs') }}" method="POST">
+                      <form id="remove-jobApplication-form-{{ $jobApplication->id }}" action="{{ route('account.removeJobs') }}" method="POST" style="display: none;">
                         @csrf
-                        <tr>
-                          <td style="display: none"><input type="hidden" name="id" value="{{ $jobApplication->id }}"></td>
-                          <td>
-                            <a href="{{ route('jobDetail', $jobApplication->job_id) }}" class="fw-bold text-dark text-decoration-none d-block">
-                              {{ Str::words(strip_tags($jobApplication->job->title), 6) }}
-                            </a>
-                            <small class="text-muted">{{ $jobApplication->job->jobType->name }} · {{ $jobApplication->job->province ?? 'Toàn quốc' }}</small>
-                          </td>
-                          <td>{{ \Carbon\Carbon::parse($jobApplication->applied_date)->format('d/m/Y') }}</td>
-                          <td>{{ $jobApplication->job->applications->count() }} người</td>
-                          <td>
-                            @if ($jobApplication->status == 1)
-                              <span class="tw-job-badge tw-badge-type">Đã tiếp nhận</span>
-                            @elseif ($jobApplication->status == 2)
-                              <span class="tw-job-badge" style="background: #e0f2fe; color: #0284c7; border: 1px solid #bae6fd;">Mời phỏng vấn</span>
-                            @elseif ($jobApplication->status == 3)
-                              <span class="tw-job-badge" style="background: #dcfce7; color: #16a34a; border: 1px solid #bbf7d0;">Trúng tuyển</span>
-                            @elseif ($jobApplication->status == 4)
-                              <span class="tw-job-badge" style="background: #fee2e2; color: #dc2626; border: 1px solid #fecaca;">Chưa phù hợp</span>
-                            @else
-                              <span class="tw-job-badge tw-badge-salary">Đang chờ duyệt</span>
-                            @endif
-                          </td>                                                                                               
-                          <td class="text-end">
-                            <div class="dropdown d-inline-block">
-                              <button class="tw-btn tw-btn-outline" style="padding: 3px 10px; font-size: var(--text-xs);" data-bs-toggle="dropdown">
-                                Tuỳ chọn ▾
+                        <input type="hidden" name="id" value="{{ $jobApplication->id }}">
+                      </form>
+                      <tr>
+                        <td>
+                          <a href="{{ route('jobDetail', $jobApplication->job_id) }}" class="fw-bold text-dark text-decoration-none d-block">
+                            {{ Str::words(strip_tags($jobApplication->job->title), 6) }}
+                          </a>
+                          <small class="text-muted">{{ $jobApplication->job->jobType->name }} · {{ $jobApplication->job->province ?? 'Toàn quốc' }}</small>
+                          @if (!empty($jobApplication->ai_match_score))
+                            <div class="mt-1">
+                              <span class="badge" style="background: rgba(0, 177, 79, 0.1); color: #00873c; border: 1px solid rgba(0, 177, 79, 0.25); font-size: 11px; font-weight: 600;">
+                                ✨ AI Match: {{ $jobApplication->ai_match_score }}%
+                              </span>
+                            </div>
+                          @endif
+                        </td>
+                        <td>{{ \Carbon\Carbon::parse($jobApplication->applied_date)->format('d/m/Y') }}</td>
+                        <td>{{ $jobApplication->job->applications->count() }} người</td>
+                        <td>
+                          <!-- Visual Stepper Pipeline -->
+                          <div class="tw-pipeline-stepper">
+                            <!-- Step 1: Đã nộp -->
+                            <div class="tw-pipeline-step is-active">
+                              <div class="tw-pipeline-dot" title="Hồ sơ đã gửi thành công"><i class="fa fa-check"></i></div>
+                              <div class="tw-pipeline-title">Đã nộp</div>
+                              <div class="tw-pipeline-sub">{{ \Carbon\Carbon::parse($jobApplication->applied_date)->format('d/m') }}</div>
+                            </div>
+
+                            <!-- Step 2: NTD đã xem -->
+                            @php
+                              $isViewed = !empty($jobApplication->viewed_at) || $jobApplication->status >= 1;
+                            @endphp
+                            <div class="tw-pipeline-step {{ $isViewed ? 'is-active' : '' }}">
+                              <div class="tw-pipeline-dot" title="{{ $isViewed ? 'Nhà tuyển dụng đã mở xem CV' : 'Đang chờ NTD mở xem' }}">
+                                @if ($isViewed)
+                                  <i class="fa fa-eye"></i>
+                                @else
+                                  2
+                                @endif
+                              </div>
+                              <div class="tw-pipeline-title">NTD đã xem</div>
+                              <div class="tw-pipeline-sub">
+                                @if (!empty($jobApplication->viewed_at))
+                                  {{ \Carbon\Carbon::parse($jobApplication->viewed_at)->format('d/m') }}
+                                @elseif ($jobApplication->status >= 1)
+                                  Đã xem
+                                @else
+                                  Chờ xem
+                                @endif
+                              </div>
+                            </div>
+
+                            <!-- Step 3: Phỏng vấn -->
+                            @php
+                              $isInterview = ($jobApplication->status == 2);
+                              $passedInterview = ($jobApplication->status == 3);
+                            @endphp
+                            <div class="tw-pipeline-step {{ $isInterview ? 'is-active is-interview' : ($passedInterview ? 'is-active' : '') }}">
+                              <div class="tw-pipeline-dot" title="{{ $isInterview ? 'Được mời phỏng vấn' : '' }}">
+                                @if ($isInterview)
+                                  <i class="fa fa-calendar-check"></i>
+                                @elseif ($passedInterview)
+                                  <i class="fa fa-check"></i>
+                                @else
+                                  3
+                                @endif
+                              </div>
+                              <div class="tw-pipeline-title">Phỏng vấn</div>
+                              <div class="tw-pipeline-sub">
+                                @if ($isInterview && !empty($jobApplication->interview_date))
+                                  {{ \Carbon\Carbon::parse($jobApplication->interview_date)->format('d/m') }}
+                                @elseif ($isInterview)
+                                  Có lịch
+                                @elseif ($passedInterview)
+                                  Đã qua
+                                @else
+                                  Chờ lịch
+                                @endif
+                              </div>
+                            </div>
+
+                            <!-- Step 4: Kết quả -->
+                            @php
+                              $isHired = ($jobApplication->status == 3);
+                              $isRejected = ($jobApplication->status == 4);
+                            @endphp
+                            <div class="tw-pipeline-step {{ $isHired ? 'is-active is-passed' : ($isRejected ? 'is-active is-failed' : '') }}">
+                              <div class="tw-pipeline-dot" title="Kết quả tuyển dụng">
+                                @if ($isHired)
+                                  <i class="fa fa-check"></i>
+                                @elseif ($isRejected)
+                                  <i class="fa fa-times"></i>
+                                @else
+                                  4
+                                @endif
+                              </div>
+                              <div class="tw-pipeline-title">
+                                @if ($isHired)
+                                  <span class="text-success fw-bold">Trúng tuyển</span>
+                                @elseif ($isRejected)
+                                  <span class="text-danger">Từ chối</span>
+                                @else
+                                  Kết quả
+                                @endif
+                              </div>
+                              <div class="tw-pipeline-sub">
+                                @if ($isHired)
+                                  Chúc mừng!
+                                @elseif ($isRejected)
+                                  Chưa phù hợp
+                                @else
+                                  Đang xét
+                                @endif
+                              </div>
+                            </div>
+                          </div>
+
+                          @if ($jobApplication->status == 2)
+                            <div class="mt-2">
+                              <button type="button" class="btn btn-sm btn-outline-info rounded-pill px-3 py-1 shadow-xs d-inline-flex align-items-center gap-1"
+                                      data-bs-toggle="modal" 
+                                      data-bs-target="#interviewDetailModal{{ $jobApplication->id }}" 
+                                      style="font-size: 11px; font-weight: 600; background: #f0f9ff; border-color: #bae6fd; color: #0284c7;">
+                                <i class="fa fa-calendar text-primary"></i> Xem chi tiết lịch phỏng vấn
                               </button>
-                              <ul class="dropdown-menu dropdown-menu-end shadow-sm border" style="font-size: var(--text-sm);">
+                            </div>
+                          @endif
+                        </td>                                                                                               
+                        <td class="text-end">
+                          <div class="dropdown d-inline-block">
+                            <button class="tw-btn tw-btn-outline" style="padding: 3px 10px; font-size: var(--text-xs);" data-bs-toggle="dropdown">
+                              Tuỳ chọn ▾
+                            </button>
+                            <ul class="dropdown-menu dropdown-menu-end shadow-sm border" style="font-size: var(--text-sm);">
+                              <li>
+                                <a class="dropdown-item" href="{{ route('jobDetail', $jobApplication->job_id) }}">
+                                  Xem lại tin
+                                </a>
+                              </li>
+                              @if ($jobApplication->status == 2)
                                 <li>
-                                  <a class="dropdown-item" href="{{ route('jobDetail', $jobApplication->job_id) }}">
-                                    Xem lại tin
+                                  <a class="dropdown-item text-primary" href="javascript:void(0)" data-bs-toggle="modal" data-bs-target="#interviewDetailModal{{ $jobApplication->id }}">
+                                    <i class="fa fa-calendar-check-o me-1"></i> Xem lịch phỏng vấn
                                   </a>
                                 </li>
-                                <li><hr class="dropdown-divider"></li>
-                                <li>
-                                  <button type="button" class="dropdown-item text-danger" onclick="confirmation({{ $jobApplication->id }})">
-                                    Hủy ứng tuyển
-                                  </button>
-                                </li>
-                              </ul>
-                            </div>
-                          </td>
-                        </tr>
-                      </form>
+                              @endif
+                              <li><hr class="dropdown-divider"></li>
+                              <li>
+                                <button type="button" class="dropdown-item text-danger" onclick="confirmation({{ $jobApplication->id }})">
+                                  Hủy ứng tuyển
+                                </button>
+                              </li>
+                            </ul>
+                          </div>
+                        </td>
+                      </tr>
                     @endforeach
                   @else
                     <tr>
@@ -108,6 +231,162 @@
                 </tbody>
               </table>
             </div>
+
+            {{-- Modals for Interview Details --}}
+            @if ($jobApplications->isNotEmpty())
+              @foreach ($jobApplications as $jobApplication)
+                @if ($jobApplication->status == 2)
+                  <div class="modal fade" id="interviewDetailModal{{ $jobApplication->id }}" tabindex="-1" aria-hidden="true">
+                    <div class="modal-dialog tw-interview-modal-dialog modal-dialog-scrollable">
+                      <div class="modal-content border-0 shadow-lg" style="border-radius: 14px; overflow: hidden;">
+                        <div class="modal-header text-white" style="background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%); padding: 12px 18px;">
+                          <h5 class="modal-title fs-6 fw-bold text-white mb-0">
+                            Lịch hẹn phỏng vấn
+                          </h5>
+                          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                        </div>
+                        <div class="modal-body p-3 p-md-4">
+                          <div class="text-center pb-2.5 border-bottom mb-3">
+                            <h6 class="fw-bold text-dark mb-1" style="font-size: 15px;">{{ strip_tags($jobApplication->job->title) }}</h6>
+                            <span class="text-muted" style="font-size: 12px;">{{ $jobApplication->job->company_name ?? 'TopWork' }}</span>
+                          </div>
+
+                          <div class="d-flex flex-column gap-2.5" style="font-size: 13px;">
+                            <!-- Thời gian -->
+                            <div class="p-3 rounded-3" style="background: #f0f9ff; border: 1px solid #bae6fd;">
+                              <div class="text-secondary fw-medium mb-1" style="font-size: 12px;">Thời gian phỏng vấn:</div>
+                              <div class="text-primary fw-bold" style="font-size: 14.5px;">
+                                @if (!empty($jobApplication->interview_date))
+                                  {{ \Carbon\Carbon::parse($jobApplication->interview_date)->format('H:i - d/m/Y') }}
+                                  <span class="text-muted fw-normal" style="font-size: 11.5px;">({{ \Carbon\Carbon::parse($jobApplication->interview_date)->diffForHumans() }})</span>
+                                @else
+                                  Đang cập nhật thời gian
+                                @endif
+                              </div>
+                            </div>
+
+                            <!-- Hình thức & Địa điểm -->
+                            <div class="p-3 rounded-3 bg-light border">
+                              <div class="d-flex align-items-center gap-2 mb-2">
+                                <span class="text-secondary fw-medium" style="font-size: 12px;">Hình thức:</span>
+                                @if ($jobApplication->interview_type == 'online')
+                                  <span class="badge rounded-pill fw-semibold px-2.5 py-1" style="background: #0284c7; color: #ffffff !important; font-size: 11px;">
+                                    Online (Trực tuyến)
+                                  </span>
+                                @else
+                                  <span class="badge rounded-pill fw-semibold px-2.5 py-1" style="background: #475569; color: #ffffff !important; font-size: 11px;">
+                                    Trực tiếp tại văn phòng
+                                  </span>
+                                @endif
+                              </div>
+                              <div>
+                                @if ($jobApplication->interview_type == 'online')
+                                  <div class="text-muted mb-1.5" style="font-size: 11.5px;">Đường dẫn phòng họp:</div>
+                                  @if (!empty($jobApplication->interview_location) && Str::startsWith($jobApplication->interview_location, 'http'))
+                                    <a href="{{ $jobApplication->interview_location }}" target="_blank" class="btn btn-sm text-white fw-semibold px-3 py-1.5 rounded-pill shadow-xs" style="background: #00b14f; border-color: #00b14f; font-size: 12px;">
+                                      Vào phòng họp (Google Meet / Zoom) &rarr;
+                                    </a>
+                                  @else
+                                    <div class="fw-medium text-dark" style="font-size: 12.5px;">{{ $jobApplication->interview_location ?? 'Sẽ gửi qua email/tin nhắn' }}</div>
+                                  @endif
+                                @else
+                                  <div class="text-muted mb-1" style="font-size: 11.5px;">Địa điểm:</div>
+                                  <div class="fw-medium text-dark" style="font-size: 12.5px;">{{ $jobApplication->interview_location ?? 'Đang cập nhật địa chỉ' }}</div>
+                                @endif
+                              </div>
+                            </div>
+
+                            <!-- Người liên hệ -->
+                            @if (!empty($jobApplication->interview_contact))
+                              <div class="p-3 rounded-3 bg-light border">
+                                <div class="text-secondary fw-medium mb-1" style="font-size: 12px;">Người liên hệ / HR:</div>
+                                <div class="fw-semibold text-dark" style="font-size: 13px;">{{ $jobApplication->interview_contact }}</div>
+                              </div>
+                            @endif
+
+                            <!-- Lưu ý / Ghi chú -->
+                            @if (!empty($jobApplication->interview_notes))
+                              <div class="p-3 rounded-3 border" style="background: #fffbeb; border-color: #fde68a !important;">
+                                <div class="fw-bold text-dark mb-1" style="font-size: 12px;">Ghi chú từ Nhà tuyển dụng:</div>
+                                <div class="text-secondary" style="font-size: 12px; white-space: pre-line;">{{ $jobApplication->interview_notes }}</div>
+                              </div>
+                            @endif
+
+                            <!-- Phản hồi 2 chiều từ Ứng viên -->
+                            @php
+                              $candResp = $jobApplication->candidate_response ?? 'pending';
+                            @endphp
+                            <div class="p-3 rounded-3 border" style="background: #f8fafc; border-color: #cbd5e1 !important;">
+                              <div class="d-flex align-items-center justify-content-between mb-2">
+                                <span class="fw-bold text-dark" style="font-size: 12.5px;">Phản hồi lịch hẹn của bạn:</span>
+                                @if ($candResp === 'confirmed')
+                                  <span class="badge rounded-pill" style="background:#dcfce7; color:#15803d; font-size:11px;">
+                                    <i class="fa fa-check-circle me-1"></i>Đã xác nhận tham gia
+                                  </span>
+                                @elseif ($candResp === 'reschedule_requested')
+                                  <span class="badge rounded-pill" style="background:#fef3c7; color:#b45309; font-size:11px;">
+                                    <i class="fa fa-clock-o me-1"></i>Đã gửi yêu cầu đổi lịch
+                                  </span>
+                                @else
+                                  <span class="badge rounded-pill" style="background:#e2e8f0; color:#475569; font-size:11px;">
+                                    Chưa phản hồi
+                                  </span>
+                                @endif
+                              </div>
+
+                              @if ($candResp === 'reschedule_requested' && !empty($jobApplication->candidate_response_note))
+                                <div class="mb-2 p-2 rounded bg-white border" style="font-size:12px; color:#334155;">
+                                  <strong>Đề xuất của bạn:</strong> {{ $jobApplication->candidate_response_note }}
+                                </div>
+                              @endif
+
+                              <div class="d-flex flex-wrap gap-2">
+                                <form action="{{ route('account.interviews.respond', $jobApplication->id) }}" method="POST" class="d-inline">
+                                  @csrf
+                                  <input type="hidden" name="response" value="confirmed">
+                                  <button type="submit" class="btn btn-sm text-white fw-semibold rounded-pill px-3" style="background:#00b14f; font-size:12px;">
+                                    <i class="fa fa-check me-1"></i> {{ $candResp === 'confirmed' ? 'Đã xác nhận tham gia' : 'Xác nhận tham gia' }}
+                                  </button>
+                                </form>
+
+                                <button type="button" class="btn btn-sm btn-outline-warning text-dark fw-semibold rounded-pill px-3" style="font-size:12px;"
+                                  onclick="var b=document.getElementById('rescheduleBox{{ $jobApplication->id }}'); b.classList.toggle('d-none');">
+                                  <i class="fa fa-calendar-times-o me-1"></i> Xin đổi lịch
+                                </button>
+                              </div>
+
+                              <form id="rescheduleBox{{ $jobApplication->id }}" action="{{ route('account.interviews.respond', $jobApplication->id) }}" method="POST" class="mt-2 d-none">
+                                @csrf
+                                <input type="hidden" name="response" value="reschedule_requested">
+                                <textarea name="note" rows="2" class="form-control mb-2" style="font-size:12px;" required
+                                  placeholder="VD: Em bận lịch thi buổi sáng, xin phép HR dời sang 14h30 chiều thứ 5 ạ...">{{ $jobApplication->candidate_response_note }}</textarea>
+                                <button type="submit" class="btn btn-sm btn-warning fw-semibold rounded-pill px-3" style="font-size:12px;">
+                                  Gửi yêu cầu đổi lịch tới HR
+                                </button>
+                              </form>
+                            </div>
+                          </div>
+                        </div>
+                        <div class="modal-footer bg-light d-flex justify-content-between p-2.5">
+                          @php
+                            $startTime = !empty($jobApplication->interview_date) ? \Carbon\Carbon::parse($jobApplication->interview_date)->format('Ymd\THis') : '';
+                            $endTime = !empty($jobApplication->interview_date) ? \Carbon\Carbon::parse($jobApplication->interview_date)->addHour()->format('Ymd\THis') : '';
+                            $calTitle = rawurlencode('Phỏng vấn: ' . strip_tags($jobApplication->job->title) . ' - ' . ($jobApplication->job->company_name ?? 'TopWork'));
+                            $calDetails = rawurlencode("Vị trí: " . strip_tags($jobApplication->job->title) . "\nLiên hệ: " . ($jobApplication->interview_contact ?? '') . "\nGhi chú: " . ($jobApplication->interview_notes ?? ''));
+                            $calLocation = rawurlencode($jobApplication->interview_location ?? '');
+                            $googleCalendarUrl = "https://calendar.google.com/calendar/render?action=TEMPLATE&text={$calTitle}&dates={$startTime}/{$endTime}&details={$calDetails}&location={$calLocation}";
+                          @endphp
+                          <a href="{{ $googleCalendarUrl }}" target="_blank" class="btn btn-sm btn-outline-primary rounded-pill px-3 py-1.5" style="font-size: 12px;">
+                            Thêm vào Google Calendar
+                          </a>
+                          <button type="button" class="btn btn-sm btn-secondary rounded-pill px-3 py-1.5" data-bs-dismiss="modal" style="font-size: 12px;">Đóng</button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                @endif
+              @endforeach
+            @endif
 
             <div class="mt-4 d-flex justify-content-center">
               {{ $jobApplications->links() }}

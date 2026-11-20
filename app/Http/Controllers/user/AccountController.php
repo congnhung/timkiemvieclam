@@ -122,13 +122,20 @@ class AccountController extends Controller
       $user->role = $role;
 
       if ($role === 'employer') {
-        // Lưu các thông tin riêng của công ty
-        $user->company_name = trim($request->company_name);
         $user->mobile = trim($request->mobile);
         $user->location_detail = trim($request->location_detail);
-        $user->company_website = !empty($request->company_website) ? trim($request->company_website) : null;
         $user->status = 0; // 0 = Chờ duyệt
         $user->save();
+
+        // Lưu thông tin hồ sơ doanh nghiệp sang bảng `companies` (chuẩn 3NF)
+        \App\Models\Company::updateOrCreate(
+          ['user_id' => $user->id],
+          [
+            'company_name' => trim($request->company_name),
+            'company_website' => !empty($request->company_website) ? trim($request->company_website) : null,
+          ]
+        );
+        $user->load('company');
 
         // Gửi thông báo cho toàn bộ Admin về NTD mới đăng ký
         try {
@@ -208,8 +215,8 @@ class AccountController extends Controller
           return redirect()->route('account.login')->withInput($request->only('email'));
         }
 
-        // 2. Kiểm tra nếu tài khoản bị khóa (status = 2)
-        if ((int)$user->status === 2) {
+        // 2. Kiểm tra nếu tài khoản bị khóa (status = 2 hoặc status = 0 với ứng viên)
+        if ((int)$user->status === 2 || ($user->role !== 'employer' && (int)$user->status === 0)) {
           session()->flash('error', 'Tài khoản của bạn đã bị khóa. Vui lòng liên hệ Quản trị viên để được hỗ trợ.');
           session()->flash('toastr', ['error' => 'Tài khoản của bạn đã bị khóa!']);
           return redirect()->route('account.login')->withInput($request->only('email'));
@@ -220,6 +227,9 @@ class AccountController extends Controller
 
         if ($user->role === 'admin') {
           return redirect()->route('admin.home');
+        } elseif ($user->role === 'employer') {
+          session()->flash('toastr', ['success' => 'Chào mừng Quý doanh nghiệp trở lại Cổng Tuyển dụng TopWork!']);
+          return redirect()->route('employer.dashboard');
         } else {
           session()->flash('toastr', ['success' => 'Chào mừng bạn đến với website tìm kiếm việc làm TopWork']);
           return redirect()->route('account.profile');
@@ -314,44 +324,73 @@ class AccountController extends Controller
 
   public function updateProfileCompany(Request $request)
   {
-
     $id = Auth::user()->id;
 
     $request->merge([
-      'company_name' => preg_replace('/\s+/', ' ', trim($request->input('company_name'))),
+      'company_name' => preg_replace('/\s+/', ' ', trim($request->input('company_name', ''))),
     ]);
 
     $rules = [
-      'company_name' => 'required|min:5|max:30',
+      'company_name' => 'required|min:3|max:150',
+      'company_website' => 'nullable|max:255',
+      'company_industry' => 'nullable|max:150',
+      'company_size' => 'nullable|max:100',
+      'company_facebook' => 'nullable|max:255',
+      'company_cover' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:3072',
     ];
 
     $messages = [
       'company_name.required' => 'Trường tên công ty không được để trống.',
-      'company_name.min' => 'Tên công ty phải chứa ít nhất 5 ký tự.',
-      'company_name.max' => 'Tên công ty chỉ chứa tối đa 30 ký tự.',
+      'company_name.min' => 'Tên công ty phải chứa ít nhất 3 ký tự.',
+      'company_name.max' => 'Tên công ty chỉ chứa tối đa 150 ký tự.',
+      'company_cover.image' => 'Ảnh bìa công ty phải là định dạng hình ảnh.',
+      'company_cover.max' => 'Dung lượng ảnh bìa không được vượt quá 3MB.',
     ];
-
 
     $validator = Validator::make($request->all(), $rules, $messages);
 
     if ($validator->passes()) {
       $user = User::find($id);
-      $user->company_name = $request->company_name;
       $user->province = $request->province_name ? $request->province_name : $user->province;
       $user->district = $request->district_name ? $request->district_name : $user->district;
       $user->wards = $request->ward_name ? $request->ward_name : $user->wards;
       $user->location_detail = $request->location_detail;
-      $user->company_website = $request->company_website;
       $user->save();
 
-      session()->flash('toastr', ['success' => 'Cập nhật thành công']);
+      $companyData = [
+        'company_name' => $request->company_name,
+        'company_industry' => $request->company_industry,
+        'company_size' => $request->company_size,
+        'company_description' => $request->company_description,
+        'company_facebook' => $request->company_facebook,
+        'company_website' => $request->company_website,
+      ];
+
+      if ($request->hasFile('company_cover')) {
+        $file = $request->file('company_cover');
+        $ext = $file->getClientOriginalExtension();
+        $filename = 'company_cover_' . $id . '_' . time() . '.' . $ext;
+        $destPath = public_path('assets/user/images/covers');
+        if (!file_exists($destPath)) {
+          mkdir($destPath, 0777, true);
+        }
+        $file->move($destPath, $filename);
+        $companyData['company_cover'] = $filename;
+      }
+
+      \App\Models\Company::updateOrCreate(
+        ['user_id' => $user->id],
+        $companyData
+      );
+
+      session()->flash('toastr', ['success' => 'Cập nhật thông tin công ty thành công']);
 
       return response()->json([
         'status' => true,
         'errors' => [],
       ]);
     } else {
-      session()->flash('toastr', value: ['warning' => 'Cập nhật chưa được thay đổi !']);
+      session()->flash('toastr', ['warning' => 'Cập nhật chưa được thay đổi !']);
 
       return response()->json([
         'status' => false,
@@ -577,8 +616,16 @@ class AccountController extends Controller
 
   public function myJobs(Request $request)
   {
+    $empId = Auth::user()->id;
 
-    $jobQuery = Job::where('user_id', Auth::user()->id)
+    $tabCounts = [
+      'all' => Job::where('user_id', $empId)->count(),
+      'active' => Job::where('user_id', $empId)->where('status', 1)->count(),
+      'pending' => Job::where('user_id', $empId)->where('status', 0)->count(),
+      'closed' => Job::where('user_id', $empId)->whereIn('status', [2, 3])->count(),
+    ];
+
+    $jobQuery = Job::where('user_id', $empId)
       ->with('jobType', 'applications')
       ->orderBy('created_at', 'DESC');
 
@@ -586,7 +633,16 @@ class AccountController extends Controller
       $jobQuery->where('title', 'like', '%' . $request->keyword . '%');
     }
 
-    $jobs = $jobQuery->paginate(10);
+    $statusFilter = $request->input('status', 'all');
+    if ($statusFilter === 'active') {
+      $jobQuery->where('status', 1);
+    } elseif ($statusFilter === 'pending') {
+      $jobQuery->where('status', 0);
+    } elseif ($statusFilter === 'closed') {
+      $jobQuery->whereIn('status', [2, 3]);
+    }
+
+    $jobs = $jobQuery->paginate(10)->withQueryString();
 
     foreach ($jobs as $job) {
       if ($job->applications->count() >= $job->vacancy && $job->status == 1) {
@@ -597,6 +653,8 @@ class AccountController extends Controller
 
     return view('front.account.job.my-jobs', [
       'jobs' => $jobs,
+      'tabCounts' => $tabCounts,
+      'statusFilter' => $statusFilter,
     ]);
   }
 
@@ -656,7 +714,13 @@ class AccountController extends Controller
 
     if ($validator->passes()) {
 
-      $job = Job::find($id);
+      $job = Job::where('id', $id)->where('user_id', Auth::id())->first();
+      if (!$job) {
+        return response()->json([
+          'status' => false,
+          'errors' => ['title' => 'Bạn không có quyền chỉnh sửa công việc này hoặc công việc không tồn tại.'],
+        ]);
+      }
       $job->title = $request->title;
       $job->career_id  = $request->category;
       $job->job_type_id  = $request->jobType;
@@ -955,30 +1019,84 @@ class AccountController extends Controller
     return redirect()->route('account.login')->with('success', 'Cập nhật mật khẩu thành công.');
   }
 
-  public function notification()
+  public function notification(Request $request)
   {
-    $notifications = DB::table('notifications_user')
+    DB::table('notifications_user')
+      ->where('user_id', auth()->id())
+      ->where('is_read', false)
+      ->update(['is_read' => true]);
+
+    DB::table('notifications')
+      ->where('notifiable_type', User::class)
+      ->where('notifiable_id', auth()->id())
+      ->whereNull('read_at')
+      ->update(['read_at' => now()]);
+
+    \App\Models\JobInvitation::where('candidate_id', auth()->id())
+      ->whereNull('read_at')
+      ->update(['read_at' => now()]);
+
+    $systemRows = DB::table('notifications')
+      ->where('notifiable_type', User::class)
+      ->where('notifiable_id', auth()->id())
+      ->whereIn('type', ['profile_view', 'job_invitation', 'new_company_job'])
+      ->get()
+      ->map(function ($row) {
+        $row->stream = 'system';
+        $row->sort_ts = $row->created_at ? \Carbon\Carbon::parse($row->created_at)->timestamp : 0;
+        return $row;
+      });
+
+    $appRows = DB::table('notifications_user')
       ->join('job_applications', 'notifications_user.job_notification_id', '=', 'job_applications.id')
       ->join('jobs', 'job_applications.job_id', '=', 'jobs.id')
       ->join('users as employer', 'jobs.user_id', '=', 'employer.id')
+      ->leftJoin('companies as employer_company', 'employer.id', '=', 'employer_company.user_id')
       ->where('notifications_user.user_id', auth()->id())
-      ->orderBy('notifications_user.created_at', 'desc')
       ->select(
         'notifications_user.*',
         'employer.fullname as employer_name',
+        'employer_company.company_name as employer_company_name',
         'employer.image as employer_image',
         'jobs.title as job_title'
       )
-      ->paginate(9);
+      ->get()
+      ->map(function ($row) {
+        $row->stream = 'application';
+        $row->sort_ts = $row->created_at ? \Carbon\Carbon::parse($row->created_at)->timestamp : 0;
+        return $row;
+      });
 
-    return view('front.account.notification', compact('notifications'));
+    // Gộp chung tất cả thông báo và sắp xếp mới nhất lên trên cùng tuyệt đối
+    $allMerged = $systemRows->concat($appRows)->sortByDesc('sort_ts')->values();
+
+    $perPage = 10;
+    $currentPage = \Illuminate\Pagination\Paginator::resolveCurrentPage('page');
+    $pagedItems = $allMerged->slice(($currentPage - 1) * $perPage, $perPage)->values();
+
+    $mergedNotifications = new \Illuminate\Pagination\LengthAwarePaginator(
+      $pagedItems,
+      $allMerged->count(),
+      $perPage,
+      $currentPage,
+      ['path' => $request->url(), 'query' => $request->query()]
+    );
+
+    return view('front.account.notification', [
+      'mergedNotifications' => $mergedNotifications,
+    ]);
   }
 
   public function notificationEmployer()
   {
+    NotificationEmployer::where('employer_id', auth()->id())
+      ->where('is_read', false)
+      ->update(['is_read' => true]);
+
     $notifications_employer = NotificationEmployer::with(['users', 'jobs'])
       ->where('employer_id', auth()->id())
       ->orderBy('created_at', 'desc')
+      ->orderBy('id', 'desc')
       ->paginate(9);
 
     return view('front.account.notificationEmployer', compact('notifications_employer'));

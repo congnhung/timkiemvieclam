@@ -1,4 +1,6 @@
-@extends('front.layouts.app')
+@extends((Auth::check() && Auth::user()->role === 'employer') ? 'front.layouts.employer' : 'front.layouts.app')
+
+@section('page_title', 'Hộp thư Trao đổi với Ứng viên')
 
 @section('main')
 <style>
@@ -17,6 +19,21 @@
     display: none !important;
   }
 
+  @if (Auth::check() && Auth::user()->role === 'employer')
+  .tw-emp-content {
+    height: calc(100vh - 64px) !important;
+    max-height: calc(100vh - 64px) !important;
+    padding: 14px 20px !important;
+    overflow: hidden !important;
+  }
+  .tw-messages-section {
+    background: transparent !important;
+    height: 100% !important;
+    max-height: 100% !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+  }
+  @else
   /* 3. Section bao ngoài khít chiều cao cửa sổ hiển thị (trừ 57px navbar) */
   .tw-messages-section {
     background: var(--c-gray-50, #f8fafc);
@@ -26,6 +43,7 @@
     overflow: hidden !important;
     box-sizing: border-box !important;
   }
+  @endif
 
   /* 4. Card chat 2 cột */
   .tw-messages-card {
@@ -89,8 +107,9 @@
 </style>
 
 <section class="tw-messages-section">
-  <div class="container h-100 d-flex flex-column" style="padding-bottom: 0;">
+  <div class="{{ (Auth::check() && Auth::user()->role === 'employer') ? 'container-fluid px-0' : 'container' }} h-100 d-flex flex-column" style="padding-bottom: 0;">
     
+    @if (!(Auth::check() && Auth::user()->role === 'employer'))
     <!-- Breadcrumb -->
     <nav aria-label="breadcrumb" class="mb-2 flex-shrink-0">
       <ol class="breadcrumb mb-0" style="font-size: 13px;">
@@ -99,6 +118,7 @@
         <li class="breadcrumb-item active text-dark fw-medium" aria-current="page">Tin nhắn</li>
       </ol>
     </nav>
+    @endif
 
     <!-- Chat Card -->
     <div class="tw-messages-card shadow-sm border" style="flex: 1 1 0; min-height: 0;">

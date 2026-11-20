@@ -25,27 +25,25 @@ class BannerController extends Controller
         $validator = Validator::make(
             $request->all(),
             [
-                'title' => 'required|max:255',
-                'image' => 'required|image|mimes:jpeg,png,jpg,webp,gif|max:5120',
-                'status' => 'required|in:0,1',
+                'image' => 'required|image|mimes:jpeg,png,jpg,webp,gif|max:10240',
+                'title' => 'nullable|max:255',
+                'link' => 'nullable|max:500',
+                'status' => 'nullable|in:0,1',
                 'sort_order' => 'nullable|integer',
             ],
             [
-                'title.required' => 'Vui lòng nhập tiêu đề hoặc tên nhà tuyển dụng.',
-                'title.max' => 'Tiêu đề không được vượt quá 255 ký tự.',
                 'image.required' => 'Vui lòng chọn hình ảnh cho banner.',
                 'image.image' => 'Tệp tải lên phải là hình ảnh hợp lệ.',
                 'image.mimes' => 'Hình ảnh phải có định dạng: jpeg, png, jpg, webp, gif.',
-                'image.max' => 'Kích thước hình ảnh tối đa là 5MB.',
-                'status.required' => 'Vui lòng chọn trạng thái hiển thị.',
+                'image.max' => 'Kích thước hình ảnh tối đa là 10MB.',
             ]
         );
 
         if ($validator->passes()) {
             $banner = new Banner();
-            $banner->title = $request->title;
-            $banner->link = $request->link;
-            $banner->status = $request->status;
+            $banner->title = $request->title ?? null;
+            $banner->link = $request->link ?? null;
+            $banner->status = $request->status ?? 1;
             $banner->sort_order = $request->sort_order ?? 0;
 
             if ($request->hasFile('image')) {
@@ -60,7 +58,7 @@ class BannerController extends Controller
             }
 
             $banner->save();
-            toastr()->success('Thêm banner quảng cáo thành công.', ' ');
+            toastr()->success('Tải lên ảnh banner thành công.', ' ');
             return redirect()->route('admin.banner.index');
         }
 
@@ -84,26 +82,32 @@ class BannerController extends Controller
         $validator = Validator::make(
             $request->all(),
             [
-                'title' => 'required|max:255',
-                'image' => 'nullable|image|mimes:jpeg,png,jpg,webp,gif|max:5120',
-                'status' => 'required|in:0,1',
+                'image' => 'nullable|image|mimes:jpeg,png,jpg,webp,gif|max:10240',
+                'title' => 'nullable|max:255',
+                'link' => 'nullable|max:500',
+                'status' => 'nullable|in:0,1',
                 'sort_order' => 'nullable|integer',
             ],
             [
-                'title.required' => 'Vui lòng nhập tiêu đề hoặc tên nhà tuyển dụng.',
-                'title.max' => 'Tiêu đề không được vượt quá 255 ký tự.',
                 'image.image' => 'Tệp tải lên phải là hình ảnh hợp lệ.',
                 'image.mimes' => 'Hình ảnh phải có định dạng: jpeg, png, jpg, webp, gif.',
-                'image.max' => 'Kích thước hình ảnh tối đa là 5MB.',
-                'status.required' => 'Vui lòng chọn trạng thái hiển thị.',
+                'image.max' => 'Kích thước hình ảnh tối đa là 10MB.',
             ]
         );
 
         if ($validator->passes()) {
-            $banner->title = $request->title;
-            $banner->link = $request->link;
-            $banner->status = $request->status;
-            $banner->sort_order = $request->sort_order ?? 0;
+            if ($request->has('title')) {
+                $banner->title = $request->title;
+            }
+            if ($request->has('link')) {
+                $banner->link = $request->link;
+            }
+            if ($request->has('status')) {
+                $banner->status = $request->status;
+            }
+            if ($request->has('sort_order')) {
+                $banner->sort_order = $request->sort_order ?? 0;
+            }
 
             if ($request->hasFile('image')) {
                 $dir = public_path('assets/user/images/banners');
@@ -125,7 +129,7 @@ class BannerController extends Controller
             }
 
             $banner->save();
-            toastr()->success('Cập nhật banner quảng cáo thành công.', ' ');
+            toastr()->success('Cập nhật ảnh banner thành công.', ' ');
             return redirect()->route('admin.banner.index');
         }
 

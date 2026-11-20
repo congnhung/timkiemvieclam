@@ -1,86 +1,317 @@
 @extends('front.layouts.app')
 
 @section('main')
-<head>
-    <style>
-        .welcome-container {
-            min-height: 80vh;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            text-align: center;
-        }
-        .welcome-image {
-            max-width: 100%;
-            height: auto;
-        }
-    </style>
-</head>
-<section class="section-50">
-    <div class="container" style="min-height: 80vh;">
-        @if ($notifications->count())
-            <h3 class="mb-5 heading-line">Thông báo - Công việc bạn đã ứng tuyển</h3>
-            <div class="notification-ui_dd-content">
-                @forelse($notifications as $notification)
-                    <div class="notification-list notification-list--unread position-relative">
-                        <form action="{{ route('notifications.destroy', $notification->id) }}" method="POST" style="position: absolute; top: 10px; right: 10px;">
+<style>
+  .tw-notif-wrap,
+  .tw-notif-wrap * {
+    font-family: 'Lexend', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+  }
+  .tw-notif-wrap i.fa {
+    font-family: 'FontAwesome' !important;
+  }
+  .tw-notif-wrap span {
+    font-size: inherit !important;
+  }
+  .tw-notif-item {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 16px 18px;
+    position: relative;
+    transition: box-shadow 0.15s ease, border-color 0.15s ease;
+  }
+  .tw-notif-item:hover {
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+  }
+  .tw-notif-logo {
+    width: 46px;
+    height: 46px;
+    border-radius: 10px;
+    object-fit: contain;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    padding: 3px;
+    flex-shrink: 0;
+  }
+  .tw-notif-title {
+    font-size: 14px !important;
+    font-weight: 600 !important;
+    color: #0f172a;
+    line-height: 1.4;
+    margin-bottom: 4px;
+  }
+  .tw-notif-desc {
+    font-size: 13px !important;
+    font-weight: 400 !important;
+    color: #475569;
+    line-height: 1.5;
+    margin-bottom: 8px;
+  }
+  .tw-notif-quote {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-left: 3px solid #00b14f;
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 13px !important;
+    line-height: 1.55;
+    color: #1e293b;
+    margin-bottom: 10px;
+    white-space: pre-line;
+  }
+  .tw-notif-btn-primary {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px !important;
+    font-weight: 500 !important;
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: #00b14f;
+    color: #ffffff !important;
+    border: 1px solid #00b14f;
+    text-decoration: none !important;
+    transition: background 0.15s ease;
+  }
+  .tw-notif-btn-primary:hover {
+    background: #009643;
+    border-color: #009643;
+  }
+  .tw-notif-btn-outline {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px !important;
+    font-weight: 500 !important;
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: #ffffff;
+    color: #0f172a !important;
+    border: 1px solid #cbd5e1;
+    text-decoration: none !important;
+    transition: all 0.15s ease;
+  }
+  .tw-notif-btn-outline:hover {
+    background: #f1f5f9;
+    border-color: #94a3b8;
+    color: #00b14f !important;
+  }
+  .tw-notif-del-btn {
+    background: transparent;
+    border: 1px solid #e2e8f0;
+    color: #94a3b8;
+    font-size: 12px !important;
+    font-weight: 500 !important;
+    padding: 4px 10px;
+    border-radius: 6px;
+    transition: all 0.15s ease;
+  }
+  .tw-notif-del-btn:hover {
+    background: #fef2f2;
+    border-color: #fecaca;
+    color: #dc2626;
+  }
+</style>
+
+<section class="tw-section tw-section-alt tw-notif-wrap" style="padding-top: var(--sp-6);">
+  <div class="container">
+    <nav aria-label="breadcrumb" class="mb-4">
+      <ol class="breadcrumb mb-0" style="font-size: 13px;">
+        <li class="breadcrumb-item"><a href="{{ route('home') }}" class="text-decoration-none text-muted">Trang chủ</a></li>
+        <li class="breadcrumb-item active text-dark fw-medium" aria-current="page">Thông báo của tôi</li>
+      </ol>
+    </nav>
+
+    <div class="row g-4">
+      <div class="col-lg-3">
+        @include('front.account.sidebar')
+      </div>
+
+      <div class="col-lg-9">
+        <div class="tw-content-card">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4 pb-3 border-bottom">
+            <div>
+              <h3 class="mb-1 border-0 pb-0" style="font-size: 17px !important; font-weight: 700; color: #0f172a;">
+                Thông báo hệ thống & Ứng tuyển
+              </h3>
+              <p class="text-muted mb-0" style="font-size: 12.5px !important;">
+                Cập nhật lời mời từ phòng Nhân sự, lịch phỏng vấn và trạng thái xét duyệt hồ sơ của bạn.
+              </p>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+              <form action="{{ route('account.notifications.markAllRead') }}" method="POST" class="d-inline m-0">
+                @csrf
+                <button type="submit" class="tw-notif-btn-outline" style="cursor:pointer;">
+                  <i class="fa fa-check-square-o text-success"></i> Đánh dấu đã đọc tất cả
+                </button>
+              </form>
+              <a href="{{ route('account.myJobApplication') }}" class="tw-notif-btn-outline">
+                Việc làm đã ứng tuyển &rarr;
+              </a>
+            </div>
+          </div>
+
+          @if ($mergedNotifications->count())
+            <div class="d-flex flex-column gap-3">
+              @foreach ($mergedNotifications as $item)
+                @if ($item->stream === 'system')
+                  @php
+                    $sysData = json_decode($item->data, true) ?: [];
+                    $sysLogo = !empty($sysData['employer_image'])
+                      ? asset('assets/user/profile_picture/thumb/' . $sysData['employer_image'])
+                      : asset('assets/user/images/logo_web.jpg');
+                  @endphp
+                  <div class="tw-notif-item" style="border-left: 3.5px solid #00b14f;">
+                    <div class="d-flex align-items-start gap-3">
+                      <img src="{{ $sysLogo }}" alt="logo" class="tw-notif-logo">
+
+                      <div class="flex-grow-1">
+                        <div class="d-flex justify-content-between align-items-start gap-2">
+                          <div>
+                            @if ($item->type === 'job_invitation')
+                              <div class="tw-notif-title">
+                                Lời mời ứng tuyển từ <span style="color: #00b14f;">{{ $sysData['company_name'] ?? 'Nhà tuyển dụng' }}</span>
+                              </div>
+                            @elseif ($item->type === 'profile_view')
+                              <div class="tw-notif-title">
+                                Nhà tuyển dụng đã xem hồ sơ của bạn
+                              </div>
+                            @elseif ($item->type === 'new_company_job')
+                              <div class="tw-notif-title">
+                                Tin tuyển dụng mới từ công ty bạn theo dõi
+                              </div>
+                            @endif
+                          </div>
+
+                          <form action="{{ route('notifications.destroySystem', $item->id) }}" method="POST" class="m-0 flex-shrink-0">
                             @csrf
                             @method('DELETE')
-                            <button type="submit" class="btn btn-danger btn-sm" aria-label="Xóa thông báo này">Xóa</button>
-                        </form>
-    
-                        <div class="notification-list_content">
-                            <div class="notification-list_img">
-                                <img src="{{ asset('assets/user/profile_picture/thumb/' . ($notification->employer_image ?? 'notification_empty.png')) }}" 
-                                     alt="{{ $notification->employer_name ?? 'logo' }}">
-                            </div>
-                            <div class="notification-list_detail">
-                                @if ($notification->type == 'approved')
-                                    <p>Nhà tuyển dụng <span style="font-weight: 600; font-style :italic">{{ $notification->employer_name }}</span> 
-                                        đã phê duyệt công việc bạn đã ứng tuyển - <span style="font-weight: 600; font-style :italic">{{ $notification->job_title }}</span></p>
-                                    <p class="text-muted">{{ $notification->message }}</p>
-                                @elseif ($notification->type == 'rejected')
-                                    <p>Nhà tuyển dụng <span style="font-weight: 600; font-style :italic">{{ $notification->employer_name }}</span> 
-                                        đã từ chối đơn xin ứng tuyển của bạn tại công việc - <span style="font-weight: 600; font-style :italic">{{ $notification->job_title }}</span></p>
-                                    <p class="text-danger">{{ $notification->message }}</p>
-                                @elseif ($notification->type == 'job_reached')
-                                    <p>Công việc <span style="font-weight: 600; font-style :italic">{{ $notification->job_title }}</span> 
-                                        đã đủ số lượng ứng tuyển. <span style="color: red">Không thể ứng tuyển thêm.</span></p>
-                                    <p class="text-warning">{{ $notification->message }}</p>
-                                @elseif ($notification->type == 'expired')
-                                    <p>Công việc <span style="font-weight: 600; font-style :italic">{{ $notification->job_title }}</span> đã hết hạn ứng tuyển.</p>
-                                @elseif ($notification->type == 'job_near_expiration')
-                                    <p>Công việc <span style="font-weight: 600; font-style: italic">{{ $notification->job_title }}</span> sẽ hết hạn trong <span style="color: red">3 ngày tới!</span></p>
-                                @elseif ($notification->type == 'deleted')
-                                    <p>Nhà tuyển dụng <span style="font-weight: 600; font-style :italic">{{ $notification->employer_name }}</span> 
-                                        đã xóa công việc <span style="font-weight: 600; font-style :italic">{{ $notification->job_title }} mà bạn đã ứng tuyển</span></p>
-                                @endif
-                                <p class="text-muted">
-                                    <small>{{ \Carbon\Carbon::parse($notification->created_at)->diffForHumans() }}</small>
-                                </p>
-                            </div>
+                            <button type="submit" class="tw-notif-del-btn" title="Xóa thông báo">Xóa</button>
+                          </form>
                         </div>
+
+                        <div class="tw-notif-desc">{{ $sysData['message'] ?? '' }}</div>
+
+                        @if ($item->type === 'job_invitation' && !empty($sysData['hr_note']))
+                          <div class="tw-notif-quote">
+                            <strong style="color: #047857;">Lời nhắn từ phòng Nhân sự:</strong> "{{ $sysData['hr_note'] }}"
+                          </div>
+                        @endif
+
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-2">
+                          <div class="d-flex flex-wrap gap-2">
+                            @if ($item->type === 'job_invitation')
+                              @if (!empty($sysData['job_id']))
+                                <a href="{{ route('jobDetail', $sysData['job_id']) }}" class="tw-notif-btn-primary">
+                                  Xem công việc & Ứng tuyển
+                                </a>
+                              @endif
+                              <a href="{{ route('account.messages', !empty($sysData['conversation_id']) ? ['conversation_id' => $sysData['conversation_id']] : []) }}" class="tw-notif-btn-outline">
+                                <i class="fa fa-comments-o"></i> Mở tin nhắn phản hồi HR
+                              </a>
+                            @elseif ($item->type === 'profile_view')
+                              <a href="{{ route('account.profileViews') }}" class="tw-notif-btn-outline">
+                                Xem danh sách NTD xem hồ sơ
+                              </a>
+                            @elseif ($item->type === 'new_company_job' && !empty($sysData['job_id']))
+                              <a href="{{ route('jobDetail', $sysData['job_id']) }}" class="tw-notif-btn-primary">
+                                Xem tin mới ngay
+                              </a>
+                            @endif
+                          </div>
+
+                          <span class="text-muted" style="font-size: 11.5px !important;">
+                            {{ \Carbon\Carbon::parse($item->created_at)->diffForHumans() }}
+                          </span>
+                        </div>
+                      </div>
                     </div>
-                @empty
-                @endforelse
-            </div>
-            {{ $notifications->links() }}
-        @else
-            <div class="container welcome-container">
-                <div class="row">
-                    <div class="col-12">
-                        <img src="{{ asset('assets/user/images/notification_empty.png') }}" alt="Illustration" class="welcome-image mb-4">
-                        <h2 class="mb-3">Chào mừng bạn đến với phần thông báo</h2>
-                        <p class="mb-4">Khi nhà tuyển dụng liên hệ với bạn, bạn sẽ thấy thông báo ở đây</p>
-                        <button class="btn btn-primary mb-2"><a href="{{ route('jobs') }}" style="color: white">Tìm việc làm</a></button>
+                  </div>
+                @else
+                  @php
+                    $empLogo = !empty($item->employer_image)
+                      ? asset('assets/user/profile_picture/thumb/' . $item->employer_image)
+                      : asset('assets/user/images/logo_web.jpg');
+                    $empDisplay = !empty($item->employer_company_name) ? $item->employer_company_name : $item->employer_name;
+                    $accentColor = '#0284c7';
+                    if ($item->type === 'hired' || $item->type === 'approved') $accentColor = '#00b14f';
+                    elseif ($item->type === 'rejected' || $item->type === 'deleted') $accentColor = '#ef4444';
+                    elseif ($item->type === 'job_near_expiration' || $item->type === 'expired') $accentColor = '#f59e0b';
+                  @endphp
+                  <div class="tw-notif-item" style="border-left: 3.5px solid {{ $accentColor }};">
+                    <div class="d-flex align-items-start gap-3">
+                      <img src="{{ $empLogo }}" alt="logo" class="tw-notif-logo">
+
+                      <div class="flex-grow-1">
+                        <div class="d-flex justify-content-between align-items-start gap-2">
+                          <div class="tw-notif-title">
+                            @if ($item->type == 'interview')
+                              Lời mời phỏng vấn từ <span style="color: #0284c7;">{{ $empDisplay }}</span> — {{ $item->job_title }}
+                            @elseif ($item->type == 'hired')
+                              Chúc mừng bạn trúng tuyển tại <span style="color: #00b14f;">{{ $empDisplay }}</span> — {{ $item->job_title }}
+                            @elseif ($item->type == 'viewed')
+                              {{ $empDisplay }} đã mở xem hồ sơ ứng tuyển của bạn
+                            @elseif ($item->type == 'approved')
+                              Hồ sơ được tiếp nhận tại {{ $empDisplay }} — {{ $item->job_title }}
+                            @elseif ($item->type == 'rejected')
+                              Kết quả xét duyệt hồ sơ tại {{ $empDisplay }} — {{ $item->job_title }}
+                            @elseif ($item->type == 'job_reached')
+                              Vị trí {{ $item->job_title }} đã đủ số lượng tuyển
+                            @elseif ($item->type == 'expired')
+                              Vị trí {{ $item->job_title }} đã hết hạn ứng tuyển
+                            @elseif ($item->type == 'job_near_expiration')
+                              Vị trí {{ $item->job_title }} sắp hết hạn trong 3 ngày tới
+                            @elseif ($item->type == 'deleted')
+                              Nhà tuyển dụng {{ $empDisplay }} đã đóng vị trí {{ $item->job_title }}
+                            @endif
+                          </div>
+
+                          <form action="{{ route('notifications.destroy', $item->id) }}" method="POST" class="m-0 flex-shrink-0">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit" class="tw-notif-del-btn" title="Xóa thông báo">Xóa</button>
+                          </form>
+                        </div>
+
+                        @if (!empty($item->message))
+                          <div class="tw-notif-desc">{{ $item->message }}</div>
+                        @endif
+
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-2">
+                          <div>
+                            @if ($item->type == 'interview')
+                              <a href="{{ route('account.myJobApplication') }}" class="tw-notif-btn-primary" style="background: #0284c7; border-color: #0284c7;">
+                                Xem chi tiết lịch & link họp
+                              </a>
+                            @endif
+                          </div>
+                          <span class="text-muted" style="font-size: 11.5px !important;">
+                            {{ \Carbon\Carbon::parse($item->created_at)->diffForHumans() }}
+                          </span>
+                        </div>
+                      </div>
                     </div>
-                </div>
+                  </div>
+                @endif
+              @endforeach
             </div>
-        @endif
+
+            <div class="mt-4 d-flex justify-content-center">
+              {{ $mergedNotifications->links() }}
+            </div>
+          @else
+            <div class="text-center py-5">
+              <div class="mb-2 text-muted" style="font-size: 36px;"><i class="fa fa-bell-o"></i></div>
+              <h6 class="fw-bold text-dark" style="font-size: 15px !important;">Chưa có thông báo mới</h6>
+              <p class="text-muted mb-3" style="font-size: 13px !important;">
+                Khi nhà tuyển dụng xem hồ sơ, gửi lời mời hoặc phản hồi đơn ứng tuyển, thông báo sẽ xuất hiện tại đây.
+              </p>
+              <a href="{{ route('jobs') }}" class="tw-notif-btn-primary">Khám phá việc làm ngay</a>
+            </div>
+          @endif
+        </div>
+      </div>
     </div>
+  </div>
 </section>
-@endsection
-
-@section('customJs')
-
 @endsection

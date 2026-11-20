@@ -10,6 +10,9 @@
   min-height: calc(100vh - 70px);
   padding: 30px 0 60px;
 }
+.cvt-page span { font-size: inherit; }
+.cvt-page h1, .cvt-page h2, .cvt-page h4 { padding-bottom: 0; }
+.cvt-page h2::after { display: none !important; }
 
 /* Breadcrumbs */
 .cvt-breadcrumb {
@@ -528,18 +531,20 @@
       {{-- MAIN CONTENT --}}
       <main class="cvt-main">
         <div class="cvt-main-header">
-          <h1 class="cvt-main-title">Danh sách các mẫu CV được Top nhà tuyển dụng ưa thích</h1>
+          <h1 class="cvt-main-title">Kho {{ count($allTemplates) }} mẫu CV đa dạng theo 8 bố cục chuẩn Nhà tuyển dụng</h1>
           
           {{-- Category filter pills --}}
           <div class="cvt-pills">
-            <a href="{{ route('cv.templates') }}" class="cvt-pill {{ $currentCategory === 'all' ? 'active' : '' }}">Tất cả</a>
+            <a href="{{ route('cv.templates') }}" class="cvt-pill {{ $currentCategory === 'all' ? 'active' : '' }}">Tất cả ({{ count($allTemplates) }})</a>
             <a href="{{ route('cv.templates', ['category' => 'modern']) }}" class="cvt-pill {{ $currentCategory === 'modern' ? 'active' : '' }}">Hiện đại</a>
             <a href="{{ route('cv.templates', ['category' => 'professional']) }}" class="cvt-pill {{ $currentCategory === 'professional' ? 'active' : '' }}">Chuyên nghiệp</a>
-            <a href="{{ route('cv.templates', ['category' => 'simple']) }}" class="cvt-pill {{ $currentCategory === 'simple' ? 'active' : '' }}">Đơn giản</a>
-            <a href="{{ route('cv.templates', ['category' => 'elegant']) }}" class="cvt-pill {{ $currentCategory === 'elegant' ? 'active' : '' }}">Thanh lịch</a>
+            <a href="{{ route('cv.templates', ['category' => 'it']) }}" class="cvt-pill {{ $currentCategory === 'it' ? 'active' : '' }}">IT & Công nghệ</a>
             <a href="{{ route('cv.templates', ['category' => 'creative']) }}" class="cvt-pill {{ $currentCategory === 'creative' ? 'active' : '' }}">Sáng tạo</a>
-            <a href="{{ route('cv.templates', ['category' => 'it']) }}" class="cvt-pill {{ $currentCategory === 'it' ? 'active' : '' }}">IT & Lập trình</a>
+            <a href="{{ route('cv.templates', ['category' => 'elegant']) }}" class="cvt-pill {{ $currentCategory === 'elegant' ? 'active' : '' }}">Thanh lịch</a>
+            <a href="{{ route('cv.templates', ['category' => 'student']) }}" class="cvt-pill {{ $currentCategory === 'student' ? 'active' : '' }}">Sinh viên</a>
+            <a href="{{ route('cv.templates', ['category' => 'ats']) }}" class="cvt-pill {{ $currentCategory === 'ats' ? 'active' : '' }}">Chuẩn ATS</a>
             <a href="{{ route('cv.templates', ['category' => 'classic']) }}" class="cvt-pill {{ $currentCategory === 'classic' ? 'active' : '' }}">Cổ điển</a>
+            <a href="{{ route('cv.templates', ['category' => 'simple']) }}" class="cvt-pill {{ $currentCategory === 'simple' ? 'active' : '' }}">Đơn giản</a>
           </div>
         </div>
 
@@ -553,22 +558,24 @@
                 <div class="cvt-badge-pos">
                   @if($tpl['badge'] === 'HOT')
                     <span class="badge bg-danger fw-bold shadow-sm" style="font-size: 10px;">{{ $tpl['badge'] }}</span>
-                  @elseif($tpl['badge'] === 'MỚI')
+                  @elseif($tpl['badge'] === 'MỚI' || $tpl['badge'] === 'KHUYÊN DÙNG')
                     <span class="badge bg-success fw-bold shadow-sm" style="font-size: 10px;">{{ $tpl['badge'] }}</span>
                   @elseif($tpl['badge'] === 'VIP')
                     <span class="badge bg-dark fw-bold shadow-sm" style="font-size: 10px; background: #7c3aed !important;">{{ $tpl['badge'] }}</span>
                   @elseif($tpl['badge'] === 'ATS CHUẨN')
                     <span class="badge bg-dark fw-bold shadow-sm" style="font-size: 10px;">{{ $tpl['badge'] }}</span>
+                  @elseif($tpl['badge'] === 'SÁNG TẠO')
+                    <span class="badge bg-warning text-dark fw-bold shadow-sm" style="font-size: 10px;">{{ $tpl['badge'] }}</span>
                   @else
                     <span class="badge bg-primary fw-bold shadow-sm" style="font-size: 10px;">{{ $tpl['badge'] }}</span>
                   @endif
                 </div>
 
-                {{-- Miniature Sheet Preview --}}
+                {{-- Miniature Sheet Preview (8 Distinct Structural Layouts) --}}
                 <div class="cvt-sheet" style="--mc-bg: {{ $tpl['primary_color'] }}; --mc-accent: {{ $tpl['accent_color'] }};">
                   @if($tpl['layout'] === 'sidebar_left')
                     <div class="cvt-ms-sidebar">
-                      <div class="cvt-ms-avatar"></div>
+                      <div class="cvt-ms-avatar" style="{{ $key === 'modern_navy' ? 'border-radius:5px;' : '' }}"></div>
                       <div class="cvt-ms-line-w"></div>
                       <div class="cvt-ms-line-accent"></div>
                       <div class="cvt-ms-line-w" style="width: 90%;"></div>
@@ -576,7 +583,7 @@
                       <div class="cvt-ms-line-w" style="width: 85%; margin-top: 6px;"></div>
                       <div class="cvt-ms-line-accent" style="width: 75%;"></div>
                     </div>
-                    <div class="cvt-ms-main">
+                    <div class="cvt-ms-main" style="{{ $key === 'ocean_banking' ? 'border-top:3px solid '.$tpl['primary_color'].';' : '' }}">
                       <div class="cvt-ms-title"></div>
                       <div class="cvt-ms-subtitle"></div>
                       <div class="cvt-ms-block">
@@ -588,60 +595,166 @@
                         <div class="cvt-ms-line-dark" style="width: 90%;"></div>
                         <div class="cvt-ms-line-dark" style="width: 75%;"></div>
                       </div>
+                    </div>
+
+                  @elseif($tpl['layout'] === 'sidebar_right')
+                    <div class="cvt-ms-main">
+                      <div class="cvt-ms-title"></div>
+                      <div class="cvt-ms-subtitle"></div>
+                      <div class="cvt-ms-block">
+                        <div class="cvt-ms-line-dark" style="width: 95%;"></div>
+                        <div class="cvt-ms-line-dark" style="width: 82%;"></div>
+                        <div class="cvt-ms-line-dark" style="width: 88%;"></div>
+                      </div>
                       <div class="cvt-ms-block" style="margin-top: 4px;">
-                        <div class="cvt-ms-line-dark" style="width: 85%;"></div>
-                        <div class="cvt-ms-line-dark" style="width: 65%;"></div>
+                        <div class="cvt-ms-line-dark" style="width: 92%;"></div>
+                        <div class="cvt-ms-line-dark" style="width: 70%;"></div>
                       </div>
                     </div>
+                    <div class="cvt-ms-sidebar">
+                      <div class="cvt-ms-avatar"></div>
+                      <div class="cvt-ms-line-w"></div>
+                      <div class="cvt-ms-line-accent"></div>
+                      <div class="cvt-ms-line-w" style="width: 85%;"></div>
+                      <div class="cvt-ms-line-w" style="width: 70%;"></div>
+                    </div>
+
                   @elseif($tpl['layout'] === 'header_banner')
                     <div class="cvt-ms-top-wrap">
-                      <div class="cvt-ms-header">
+                      <div class="cvt-ms-header" style="{{ $key === 'royal_purple' ? 'flex-direction:column; height:52px; justify-content:center;' : '' }}">
                         <div class="cvt-ms-header-avatar"></div>
+                        @if($key !== 'royal_purple')
                         <div style="flex:1;">
                           <div style="height:5px; background:#fff; width:65%; border-radius:2px; margin-bottom:2px;"></div>
                           <div style="height:3px; background:rgba(255,255,255,0.7); width:45%; border-radius:2px;"></div>
                         </div>
+                        @endif
                       </div>
                       <div class="cvt-ms-body">
-                        <div style="width: 40%; display:flex; flex-direction:column; gap:3px;">
-                          <div class="cvt-ms-line-dark" style="width: 80%;"></div>
+                        <div style="width: 38%; display:flex; flex-direction:column; gap:3px;">
+                          <div style="height:3px; background:{{ $tpl['primary_color'] }}; width:65%; border-radius:2px;"></div>
                           <div class="cvt-ms-line-dark" style="width: 90%;"></div>
-                          <div class="cvt-ms-line-dark" style="width: 70%;"></div>
+                          <div class="cvt-ms-line-dark" style="width: 75%;"></div>
                         </div>
-                        <div style="width: 60%; display:flex; flex-direction:column; gap:3px;">
+                        <div style="width: 62%; display:flex; flex-direction:column; gap:3px;">
+                          <div style="height:3px; background:{{ $tpl['primary_color'] }}; width:60%; border-radius:2px;"></div>
                           <div class="cvt-ms-line-dark" style="width: 95%;"></div>
                           <div class="cvt-ms-line-dark" style="width: 85%;"></div>
                           <div class="cvt-ms-line-dark" style="width: 90%;"></div>
-                          <div class="cvt-ms-line-dark" style="width: 80%;"></div>
                         </div>
                       </div>
                     </div>
+
                   @elseif($tpl['layout'] === 'header_split')
                     <div class="cvt-ms-top-wrap">
-                      <div style="padding: 8px; border-bottom: 2px solid {{ $tpl['primary_color'] }}; display:flex; justify-content:space-between; align-items:center;">
+                      <div style="padding: 8px; border-bottom: 2px solid {{ $tpl['primary_color'] }}; background:{{ $key === 'burgundy_luxury' ? $tpl['primary_color'] : '#fff' }}; display:flex; justify-content:space-between; align-items:center;">
                         <div>
-                          <div style="height:6px; background:{{ $tpl['primary_color'] }}; width:60px; border-radius:2px; margin-bottom:2px;"></div>
+                          <div style="height:6px; background:{{ $key === 'burgundy_luxury' ? '#fff' : $tpl['primary_color'] }}; width:60px; border-radius:2px; margin-bottom:2px;"></div>
                           <div style="height:3px; background:#94a3b8; width:40px; border-radius:2px;"></div>
                         </div>
-                        <div style="width: 20px; height: 20px; border-radius: 4px; background: {{ $tpl['accent_color'] }};"></div>
+                        <div style="width: 22px; height: 22px; border-radius: {{ $key === 'classic_serif' ? '50%' : '5px' }}; background: {{ $tpl['accent_color'] }};"></div>
                       </div>
-                      <div style="padding: 8px; display:flex; flex-direction:column; gap:4px;">
-                        <div class="cvt-ms-line-dark" style="width: 95%;"></div>
-                        <div class="cvt-ms-line-dark" style="width: 85%;"></div>
-                        <div class="cvt-ms-line-dark" style="width: 90%;"></div>
-                        <div style="height:1px; background:#e2e8f0; margin: 4px 0;"></div>
-                        <div class="cvt-ms-line-dark" style="width: 92%;"></div>
-                        <div class="cvt-ms-line-dark" style="width: 80%;"></div>
+                      <div style="padding: 8px; display:flex; gap:6px; flex:1;">
+                        <div style="width:60%; display:flex; flex-direction:column; gap:4px;">
+                          <div class="cvt-ms-line-dark" style="width: 95%;"></div>
+                          <div class="cvt-ms-line-dark" style="width: 85%;"></div>
+                          <div class="cvt-ms-line-dark" style="width: 90%;"></div>
+                        </div>
+                        <div style="width:40%; background:{{ $key === 'creative_coral' ? '#fff7ed' : '#f8fafc' }}; padding:4px; border-radius:4px; display:flex; flex-direction:column; gap:3px;">
+                          <div class="cvt-ms-line-dark" style="width: 90%;"></div>
+                          <div class="cvt-ms-line-dark" style="width: 75%;"></div>
+                        </div>
                       </div>
                     </div>
+
+                  @elseif($tpl['layout'] === 'timeline_pro')
+                    <div class="cvt-ms-top-wrap">
+                      <div style="background:{{ $tpl['primary_color'] }}; border-bottom:2.5px solid {{ $tpl['accent_color'] }}; padding:7px; display:flex; align-items:center; gap:6px;">
+                        <div style="width:20px; height:20px; border-radius:50%; border:1.5px solid {{ $tpl['accent_color'] }}; background:#fff;"></div>
+                        <div style="flex:1;">
+                          <div style="height:4px; background:#fff; width:70%; border-radius:2px; margin-bottom:2px;"></div>
+                          <div style="height:3px; background:{{ $tpl['accent_color'] }}; width:45%; border-radius:2px;"></div>
+                        </div>
+                      </div>
+                      <div style="display:flex; flex:1;">
+                        <div style="width:65%; padding:7px; display:flex; flex-direction:column; gap:5px;">
+                          <div style="border-left:1.5px solid #cbd5e1; padding-left:6px; position:relative;">
+                            <div style="width:5px; height:5px; border-radius:50%; background:{{ $tpl['accent_color'] }}; position:absolute; left:-3px; top:0;"></div>
+                            <div class="cvt-ms-line-dark" style="width:92%; margin-bottom:2px;"></div>
+                            <div class="cvt-ms-line-dark" style="width:78%;"></div>
+                          </div>
+                          <div style="border-left:1.5px solid #cbd5e1; padding-left:6px; position:relative;">
+                            <div style="width:5px; height:5px; border-radius:50%; background:{{ $tpl['accent_color'] }}; position:absolute; left:-3px; top:0;"></div>
+                            <div class="cvt-ms-line-dark" style="width:88%; margin-bottom:2px;"></div>
+                            <div class="cvt-ms-line-dark" style="width:70%;"></div>
+                          </div>
+                        </div>
+                        <div style="width:35%; background:#f8fafc; border-left:1px solid #e2e8f0; padding:6px; display:flex; flex-direction:column; gap:3px;">
+                          <div class="cvt-ms-line-dark" style="width:85%;"></div>
+                          <div class="cvt-ms-line-dark" style="width:70%;"></div>
+                        </div>
+                      </div>
+                    </div>
+
+                  @elseif($tpl['layout'] === 'tech_modern')
+                    <div class="cvt-ms-top-wrap">
+                      <div style="background:{{ $tpl['primary_color'] }}; padding:7px; display:flex; justify-content:space-between; align-items:center;">
+                        <div>
+                          <div style="height:5px; background:#fff; width:56px; border-radius:2px; margin-bottom:2px;"></div>
+                          <div style="height:3px; background:{{ $tpl['accent_color'] }}; width:42px; border-radius:2px;"></div>
+                        </div>
+                        <div style="width:20px; height:20px; border-radius:4px; border:1.5px solid {{ $tpl['accent_color'] }}; background:#334155;"></div>
+                      </div>
+                      <div style="padding:7px; display:flex; flex-direction:column; gap:5px;">
+                        <div style="display:flex; gap:3px; flex-wrap:wrap;">
+                          <span style="height:6px; width:26px; background:#e2e8f0; border-left:2px solid {{ $tpl['primary_color'] }}; border-radius:2px;"></span>
+                          <span style="height:6px; width:30px; background:#e2e8f0; border-left:2px solid {{ $tpl['primary_color'] }}; border-radius:2px;"></span>
+                          <span style="height:6px; width:24px; background:#e2e8f0; border-left:2px solid {{ $tpl['primary_color'] }}; border-radius:2px;"></span>
+                        </div>
+                        <div style="display:grid; grid-template-columns:1fr 1fr; gap:4px;">
+                          <div style="border:1px solid #cbd5e1; border-radius:3px; padding:4px; background:#f8fafc;">
+                            <div class="cvt-ms-line-dark" style="width:85%; margin-bottom:2px;"></div>
+                            <div class="cvt-ms-line-dark" style="width:65%;"></div>
+                          </div>
+                          <div style="border:1px solid #cbd5e1; border-radius:3px; padding:4px; background:#f8fafc;">
+                            <div class="cvt-ms-line-dark" style="width:85%; margin-bottom:2px;"></div>
+                            <div class="cvt-ms-line-dark" style="width:65%;"></div>
+                          </div>
+                        </div>
+                        <div class="cvt-ms-line-dark" style="width:94%;"></div>
+                        <div class="cvt-ms-line-dark" style="width:80%;"></div>
+                      </div>
+                    </div>
+
+                  @elseif($tpl['layout'] === 'pastel_card')
+                    <div class="cvt-ms-top-wrap" style="background:{{ $key === 'sakura_creative' ? '#fdf2f8' : '#ecfdf5' }}; padding:6px; gap:5px;">
+                      <div style="background:#fff; border-radius:5px; padding:5px; border-top:2px solid {{ $tpl['primary_color'] }}; display:flex; align-items:center; gap:5px;">
+                        <div style="width:18px; height:18px; border-radius:50%; border:1.5px solid {{ $tpl['primary_color'] }};"></div>
+                        <div style="flex:1;">
+                          <div style="height:4px; background:{{ $tpl['primary_color'] }}; width:70%; border-radius:2px; margin-bottom:2px;"></div>
+                          <div style="height:3px; background:#94a3b8; width:45%; border-radius:2px;"></div>
+                        </div>
+                      </div>
+                      <div style="display:grid; grid-template-columns:40% 57%; justify-content:space-between; flex:1;">
+                        <div style="background:#fff; border-radius:5px; padding:5px; display:flex; flex-direction:column; gap:3px;">
+                          <div class="cvt-ms-line-dark" style="width:85%;"></div>
+                          <div class="cvt-ms-line-dark" style="width:70%;"></div>
+                        </div>
+                        <div style="background:#fff; border-radius:5px; padding:5px; display:flex; flex-direction:column; gap:3px;">
+                          <div class="cvt-ms-line-dark" style="width:92%;"></div>
+                          <div class="cvt-ms-line-dark" style="width:80%;"></div>
+                          <div class="cvt-ms-line-dark" style="width:85%;"></div>
+                        </div>
+                      </div>
+                    </div>
+
                   @else
                     {{-- Single column / Minimalist / ATS --}}
                     <div style="padding: 10px; width:100%; display:flex; flex-direction:column; gap:4px;">
-                      <div style="text-align:center; margin-bottom:4px;">
-                        <div style="height:6px; background:#1e293b; width:60%; margin:0 auto 2px; border-radius:2px;"></div>
-                        <div style="height:3px; background:#64748b; width:40%; margin:0 auto; border-radius:2px;"></div>
+                      <div style="text-align:{{ $key === 'ats_standard' ? 'center' : 'left' }}; margin-bottom:3px; border-bottom:1.5px solid {{ $tpl['primary_color'] }}; padding-bottom:4px;">
+                        <div style="height:5px; background:{{ $tpl['primary_color'] }}; width:60%; {{ $key === 'ats_standard' ? 'margin:0 auto 2px;' : 'margin-bottom:2px;' }} border-radius:2px;"></div>
+                        <div style="height:3px; background:#64748b; width:40%; {{ $key === 'ats_standard' ? 'margin:0 auto;' : '' }} border-radius:2px;"></div>
                       </div>
-                      <div style="height:1px; background:#e2e8f0; margin: 2px 0;"></div>
                       <div class="cvt-ms-line-dark" style="width: 98%;"></div>
                       <div class="cvt-ms-line-dark" style="width: 92%;"></div>
                       <div class="cvt-ms-line-dark" style="width: 88%;"></div>

@@ -15,6 +15,7 @@ class NotificationEmployer extends Model
         'job_notification_id',
         'user_id',
         'type',
+        'is_read',
     ];
 
     public function users()

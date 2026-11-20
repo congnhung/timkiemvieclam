@@ -8,17 +8,21 @@ use Illuminate\Support\Facades\Auth;
 
 class CheckAdminRole
 {
-    
-    /**
-     * Handle an incoming request.
-     */
     public function handle(Request $request, Closure $next)
     {
         if (Auth::check() && Auth::user()->role === 'admin') {
             return $next($request);
         }
 
-        // Nếu không phải admin, chuyển hướng đến trang profile hoặc trang khác
-        return redirect()->route('front.404_Page');
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Bạn không có quyền truy cập khu vực Quản trị viên.',
+            ], 403);
+        }
+
+        return redirect()->route('home')->with('toastr', [
+            'error' => 'Bạn không có quyền truy cập khu vực Quản trị viên!',
+        ]);
     }
 }

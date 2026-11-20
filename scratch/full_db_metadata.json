@@ -1,0 +1,2001 @@
+{
+  "articles": [
+    {
+      "name": "id",
+      "type": "bigint(20) unsigned",
+      "constraints": "Khóa chính (PK), Auto Increment",
+      "is_pk": true,
+      "is_fk": false
+    },
+    {
+      "name": "slug",
+      "type": "varchar(255)",
+      "constraints": "Duy nhất (Unique), NOT NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "title",
+      "type": "varchar(255)",
+      "constraints": "NOT NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "category",
+      "type": "varchar(60)",
+      "constraints": "NOT NULL, Mặc định: 'cv_tips'",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "badge",
+      "type": "varchar(100)",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "read_time",
+      "type": "varchar(50)",
+      "constraints": "NOT NULL, Mặc định: '5 phút đọc'",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "views",
+      "type": "int(10) unsigned",
+      "constraints": "NOT NULL, Mặc định: 0",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "published_at",
+      "type": "varchar(50)",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "author",
+      "type": "varchar(150)",
+      "constraints": "NOT NULL, Mặc định: 'Ban Biên Tập TopWork'",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "image",
+      "type": "varchar(500)",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "gradient",
+      "type": "varchar(500)",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "icon",
+      "type": "varchar(60)",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "summary",
+      "type": "text",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "key_takeaways",
+      "type": "longtext",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "content",
+      "type": "longtext",
+      "constraints": "NOT NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "status",
+      "type": "tinyint(4)",
+      "constraints": "NOT NULL, Mặc định: 1",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "created_at",
+      "type": "timestamp",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "updated_at",
+      "type": "timestamp",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    }
+  ],
+  "banners": [
+    {
+      "name": "id",
+      "type": "bigint(20) unsigned",
+      "constraints": "Khóa chính (PK), Auto Increment",
+      "is_pk": true,
+      "is_fk": false
+    },
+    {
+      "name": "title",
+      "type": "varchar(255)",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "image",
+      "type": "varchar(255)",
+      "constraints": "NOT NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "link",
+      "type": "varchar(255)",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "status",
+      "type": "int(11)",
+      "constraints": "NOT NULL, Mặc định: 1",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "sort_order",
+      "type": "int(11)",
+      "constraints": "NOT NULL, Mặc định: 0",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "created_at",
+      "type": "timestamp",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "updated_at",
+      "type": "timestamp",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    }
+  ],
+  "careers": [
+    {
+      "name": "id",
+      "type": "bigint(20) unsigned",
+      "constraints": "Khóa chính (PK), Auto Increment",
+      "is_pk": true,
+      "is_fk": false
+    },
+    {
+      "name": "name",
+      "type": "varchar(255)",
+      "constraints": "NOT NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "status",
+      "type": "tinyint(4)",
+      "constraints": "NOT NULL, Mặc định: 1",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "isPopular",
+      "type": "tinyint(4)",
+      "constraints": "NOT NULL, Mặc định: 0",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "created_at",
+      "type": "timestamp",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "updated_at",
+      "type": "timestamp",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    }
+  ],
+  "companies": [
+    {
+      "name": "id",
+      "type": "bigint(20) unsigned",
+      "constraints": "Khóa chính (PK), Auto Increment",
+      "is_pk": true,
+      "is_fk": false
+    },
+    {
+      "name": "user_id",
+      "type": "bigint(20) unsigned",
+      "constraints": "FK -> users(id), NOT NULL",
+      "is_pk": false,
+      "is_fk": true
+    },
+    {
+      "name": "company_name",
+      "type": "varchar(255)",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "company_website",
+      "type": "varchar(255)",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "company_description",
+      "type": "text",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "company_size",
+      "type": "varchar(100)",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "company_industry",
+      "type": "varchar(150)",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "company_cover",
+      "type": "varchar(255)",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "company_facebook",
+      "type": "varchar(255)",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "created_at",
+      "type": "timestamp",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "updated_at",
+      "type": "timestamp",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    }
+  ],
+  "company_followers": [
+    {
+      "name": "id",
+      "type": "bigint(20) unsigned",
+      "constraints": "Khóa chính (PK), Auto Increment",
+      "is_pk": true,
+      "is_fk": false
+    },
+    {
+      "name": "user_id",
+      "type": "bigint(20) unsigned",
+      "constraints": "FK -> users(id), NOT NULL",
+      "is_pk": false,
+      "is_fk": true
+    },
+    {
+      "name": "employer_id",
+      "type": "bigint(20) unsigned",
+      "constraints": "FK -> users(id), NOT NULL",
+      "is_pk": false,
+      "is_fk": true
+    },
+    {
+      "name": "created_at",
+      "type": "timestamp",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "updated_at",
+      "type": "timestamp",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    }
+  ],
+  "conversations": [
+    {
+      "name": "id",
+      "type": "bigint(20) unsigned",
+      "constraints": "Khóa chính (PK), Auto Increment",
+      "is_pk": true,
+      "is_fk": false
+    },
+    {
+      "name": "job_id",
+      "type": "bigint(20) unsigned",
+      "constraints": "FK -> jobs(id), Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": true
+    },
+    {
+      "name": "user_id",
+      "type": "bigint(20) unsigned",
+      "constraints": "FK -> users(id), NOT NULL",
+      "is_pk": false,
+      "is_fk": true
+    },
+    {
+      "name": "employer_id",
+      "type": "bigint(20) unsigned",
+      "constraints": "FK -> users(id), NOT NULL",
+      "is_pk": false,
+      "is_fk": true
+    },
+    {
+      "name": "last_message_at",
+      "type": "timestamp",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "created_at",
+      "type": "timestamp",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "updated_at",
+      "type": "timestamp",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    }
+  ],
+  "cv_reviews": [
+    {
+      "name": "id",
+      "type": "bigint(20) unsigned",
+      "constraints": "Khóa chính (PK), Auto Increment",
+      "is_pk": true,
+      "is_fk": false
+    },
+    {
+      "name": "resume_id",
+      "type": "bigint(20) unsigned",
+      "constraints": "FK -> resumes(id), Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": true
+    },
+    {
+      "name": "user_id",
+      "type": "bigint(20) unsigned",
+      "constraints": "FK -> users(id), NOT NULL",
+      "is_pk": false,
+      "is_fk": true
+    },
+    {
+      "name": "overall_score",
+      "type": "tinyint(3) unsigned",
+      "constraints": "NOT NULL, Mặc định: 0",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "criteria_json",
+      "type": "longtext",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "strengths_json",
+      "type": "longtext",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "improvements_json",
+      "type": "longtext",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "rewritten_objective",
+      "type": "text",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "ai_source",
+      "type": "varchar(30)",
+      "constraints": "NOT NULL, Mặc định: 'gemini'",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "created_at",
+      "type": "timestamp",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "updated_at",
+      "type": "timestamp",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    }
+  ],
+  "interviews": [
+    {
+      "name": "id",
+      "type": "bigint(20) unsigned",
+      "constraints": "Khóa chính (PK), Auto Increment",
+      "is_pk": true,
+      "is_fk": false
+    },
+    {
+      "name": "job_application_id",
+      "type": "bigint(20) unsigned",
+      "constraints": "FK -> job_applications(id), NOT NULL",
+      "is_pk": false,
+      "is_fk": true
+    },
+    {
+      "name": "interview_date",
+      "type": "datetime",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "interview_type",
+      "type": "varchar(30)",
+      "constraints": "NOT NULL, Mặc định: 'offline'",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "interview_location",
+      "type": "varchar(500)",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "interview_contact",
+      "type": "varchar(255)",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "interview_notes",
+      "type": "text",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "candidate_response",
+      "type": "varchar(30)",
+      "constraints": "NOT NULL, Mặc định: 'pending'",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "candidate_response_note",
+      "type": "text",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "responded_at",
+      "type": "timestamp",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "created_at",
+      "type": "timestamp",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "updated_at",
+      "type": "timestamp",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    }
+  ],
+  "jobs": [
+    {
+      "name": "id",
+      "type": "bigint(20) unsigned",
+      "constraints": "Khóa chính (PK), Auto Increment",
+      "is_pk": true,
+      "is_fk": false
+    },
+    {
+      "name": "title",
+      "type": "varchar(255)",
+      "constraints": "NOT NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "career_id",
+      "type": "bigint(20) unsigned",
+      "constraints": "FK -> careers(id), NOT NULL",
+      "is_pk": false,
+      "is_fk": true
+    },
+    {
+      "name": "job_type_id",
+      "type": "bigint(20) unsigned",
+      "constraints": "FK -> job_types(id), NOT NULL",
+      "is_pk": false,
+      "is_fk": true
+    },
+    {
+      "name": "user_id",
+      "type": "bigint(20) unsigned",
+      "constraints": "FK -> users(id), NOT NULL",
+      "is_pk": false,
+      "is_fk": true
+    },
+    {
+      "name": "vacancy",
+      "type": "int(11)",
+      "constraints": "NOT NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "salary",
+      "type": "varchar(255)",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "job_level",
+      "type": "text",
+      "constraints": "NOT NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "description",
+      "type": "mediumtext",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "benefits",
+      "type": "mediumtext",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "responsibility",
+      "type": "mediumtext",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "qualifications",
+      "type": "mediumtext",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "keywords",
+      "type": "text",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "experience",
+      "type": "varchar(255)",
+      "constraints": "NOT NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "company_name",
+      "type": "varchar(255)",
+      "constraints": "NOT NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "province",
+      "type": "varchar(255)",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "district",
+      "type": "varchar(255)",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "wards",
+      "type": "varchar(255)",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "location_detail",
+      "type": "varchar(255)",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "company_website",
+      "type": "varchar(255)",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "expiration_date",
+      "type": "date",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "status",
+      "type": "int(11)",
+      "constraints": "NOT NULL, Mặc định: 1",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "isFeatured",
+      "type": "int(11)",
+      "constraints": "NOT NULL, Mặc định: 0",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "created_at",
+      "type": "timestamp",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "updated_at",
+      "type": "timestamp",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    }
+  ],
+  "job_applications": [
+    {
+      "name": "id",
+      "type": "bigint(20) unsigned",
+      "constraints": "Khóa chính (PK), Auto Increment",
+      "is_pk": true,
+      "is_fk": false
+    },
+    {
+      "name": "job_id",
+      "type": "bigint(20) unsigned",
+      "constraints": "FK -> jobs(id), NOT NULL",
+      "is_pk": false,
+      "is_fk": true
+    },
+    {
+      "name": "user_id",
+      "type": "bigint(20) unsigned",
+      "constraints": "FK -> users(id), NOT NULL",
+      "is_pk": false,
+      "is_fk": true
+    },
+    {
+      "name": "employer_id",
+      "type": "bigint(20) unsigned",
+      "constraints": "FK -> users(id), NOT NULL",
+      "is_pk": false,
+      "is_fk": true
+    },
+    {
+      "name": "applied_date",
+      "type": "timestamp",
+      "constraints": "NOT NULL, Mặc định: current_timestamp()",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "viewed_at",
+      "type": "timestamp",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "ai_match_score",
+      "type": "tinyint(3) unsigned",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "ai_match_data",
+      "type": "text",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "cv_path",
+      "type": "varchar(255)",
+      "constraints": "NOT NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "resume_id",
+      "type": "bigint(20) unsigned",
+      "constraints": "FK -> resumes(id), Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": true
+    },
+    {
+      "name": "cv_type",
+      "type": "varchar(20)",
+      "constraints": "NOT NULL, Mặc định: 'upload'",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "cover_letter",
+      "type": "text",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "status",
+      "type": "tinyint(4)",
+      "constraints": "NOT NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "created_at",
+      "type": "timestamp",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "updated_at",
+      "type": "timestamp",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    }
+  ],
+  "job_invitations": [
+    {
+      "name": "id",
+      "type": "bigint(20) unsigned",
+      "constraints": "Khóa chính (PK), Auto Increment",
+      "is_pk": true,
+      "is_fk": false
+    },
+    {
+      "name": "employer_id",
+      "type": "bigint(20) unsigned",
+      "constraints": "FK -> users(id), NOT NULL",
+      "is_pk": false,
+      "is_fk": true
+    },
+    {
+      "name": "candidate_id",
+      "type": "bigint(20) unsigned",
+      "constraints": "FK -> users(id), NOT NULL",
+      "is_pk": false,
+      "is_fk": true
+    },
+    {
+      "name": "job_id",
+      "type": "bigint(20) unsigned",
+      "constraints": "FK -> jobs(id), Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": true
+    },
+    {
+      "name": "resume_id",
+      "type": "bigint(20) unsigned",
+      "constraints": "FK -> resumes(id), Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": true
+    },
+    {
+      "name": "conversation_id",
+      "type": "bigint(20) unsigned",
+      "constraints": "FK -> conversations(id), Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": true
+    },
+    {
+      "name": "hr_note",
+      "type": "text",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "read_at",
+      "type": "timestamp",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "created_at",
+      "type": "timestamp",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "updated_at",
+      "type": "timestamp",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    }
+  ],
+  "job_reports": [
+    {
+      "name": "id",
+      "type": "bigint(20) unsigned",
+      "constraints": "Khóa chính (PK), Auto Increment",
+      "is_pk": true,
+      "is_fk": false
+    },
+    {
+      "name": "job_id",
+      "type": "bigint(20) unsigned",
+      "constraints": "FK -> jobs(id), Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": true
+    },
+    {
+      "name": "employer_id",
+      "type": "bigint(20) unsigned",
+      "constraints": "FK -> users(id), Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": true
+    },
+    {
+      "name": "reporter_id",
+      "type": "bigint(20) unsigned",
+      "constraints": "FK -> users(id), Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": true
+    },
+    {
+      "name": "job_title",
+      "type": "varchar(255)",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "company_name",
+      "type": "varchar(255)",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "reporter_name",
+      "type": "varchar(150)",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "reporter_email",
+      "type": "varchar(150)",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "reason",
+      "type": "varchar(255)",
+      "constraints": "NOT NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "details",
+      "type": "text",
+      "constraints": "NOT NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "status",
+      "type": "varchar(30)",
+      "constraints": "NOT NULL, Mặc định: 'pending'",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "resolution",
+      "type": "varchar(100)",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "resolved_at",
+      "type": "timestamp",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "created_at",
+      "type": "timestamp",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "updated_at",
+      "type": "timestamp",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    }
+  ],
+  "job_types": [
+    {
+      "name": "id",
+      "type": "bigint(20) unsigned",
+      "constraints": "Khóa chính (PK), Auto Increment",
+      "is_pk": true,
+      "is_fk": false
+    },
+    {
+      "name": "name",
+      "type": "varchar(255)",
+      "constraints": "NOT NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "status",
+      "type": "tinyint(4)",
+      "constraints": "NOT NULL, Mặc định: 1",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "created_at",
+      "type": "timestamp",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "updated_at",
+      "type": "timestamp",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    }
+  ],
+  "mbti_results": [
+    {
+      "name": "id",
+      "type": "bigint(20) unsigned",
+      "constraints": "Khóa chính (PK), Auto Increment",
+      "is_pk": true,
+      "is_fk": false
+    },
+    {
+      "name": "user_id",
+      "type": "bigint(20) unsigned",
+      "constraints": "FK -> users(id), Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": true
+    },
+    {
+      "name": "mbti_type",
+      "type": "varchar(10)",
+      "constraints": "NOT NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "personality_name",
+      "type": "varchar(150)",
+      "constraints": "NOT NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "scores_json",
+      "type": "longtext",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "recommended_careers",
+      "type": "longtext",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "created_at",
+      "type": "timestamp",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "updated_at",
+      "type": "timestamp",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    }
+  ],
+  "messages": [
+    {
+      "name": "id",
+      "type": "bigint(20) unsigned",
+      "constraints": "Khóa chính (PK), Auto Increment",
+      "is_pk": true,
+      "is_fk": false
+    },
+    {
+      "name": "conversation_id",
+      "type": "bigint(20) unsigned",
+      "constraints": "FK -> conversations(id), NOT NULL",
+      "is_pk": false,
+      "is_fk": true
+    },
+    {
+      "name": "sender_id",
+      "type": "bigint(20) unsigned",
+      "constraints": "FK -> users(id), NOT NULL",
+      "is_pk": false,
+      "is_fk": true
+    },
+    {
+      "name": "receiver_id",
+      "type": "bigint(20) unsigned",
+      "constraints": "FK -> users(id), NOT NULL",
+      "is_pk": false,
+      "is_fk": true
+    },
+    {
+      "name": "message",
+      "type": "text",
+      "constraints": "NOT NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "is_read",
+      "type": "tinyint(1)",
+      "constraints": "NOT NULL, Mặc định: 0",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "created_at",
+      "type": "timestamp",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "updated_at",
+      "type": "timestamp",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    }
+  ],
+  "migrations": [
+    {
+      "name": "id",
+      "type": "int(10) unsigned",
+      "constraints": "Khóa chính (PK), Auto Increment",
+      "is_pk": true,
+      "is_fk": false
+    },
+    {
+      "name": "migration",
+      "type": "varchar(255)",
+      "constraints": "NOT NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "batch",
+      "type": "int(11)",
+      "constraints": "NOT NULL",
+      "is_pk": false,
+      "is_fk": false
+    }
+  ],
+  "notifications": [
+    {
+      "name": "id",
+      "type": "char(36)",
+      "constraints": "NOT NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "type",
+      "type": "varchar(255)",
+      "constraints": "NOT NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "notifiable_type",
+      "type": "varchar(255)",
+      "constraints": "NOT NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "notifiable_id",
+      "type": "bigint(20) unsigned",
+      "constraints": "NOT NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "data",
+      "type": "text",
+      "constraints": "NOT NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "read_at",
+      "type": "timestamp",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "created_at",
+      "type": "timestamp",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "updated_at",
+      "type": "timestamp",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    }
+  ],
+  "notifications_employer": [
+    {
+      "name": "id",
+      "type": "bigint(20) unsigned",
+      "constraints": "Khóa chính (PK), Auto Increment",
+      "is_pk": true,
+      "is_fk": false
+    },
+    {
+      "name": "employer_id",
+      "type": "bigint(20) unsigned",
+      "constraints": "FK -> users(id), NOT NULL",
+      "is_pk": false,
+      "is_fk": true
+    },
+    {
+      "name": "job_notification_id",
+      "type": "bigint(20) unsigned",
+      "constraints": "FK -> jobs(id), NOT NULL",
+      "is_pk": false,
+      "is_fk": true
+    },
+    {
+      "name": "user_id",
+      "type": "bigint(20) unsigned",
+      "constraints": "FK -> users(id), Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": true
+    },
+    {
+      "name": "type",
+      "type": "enum('applied','canceled','job_expired','job_near_expiration')",
+      "constraints": "NOT NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "is_read",
+      "type": "tinyint(1)",
+      "constraints": "NOT NULL, Mặc định: 0",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "created_at",
+      "type": "timestamp",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "updated_at",
+      "type": "timestamp",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    }
+  ],
+  "notifications_user": [
+    {
+      "name": "id",
+      "type": "bigint(20) unsigned",
+      "constraints": "Khóa chính (PK), Auto Increment",
+      "is_pk": true,
+      "is_fk": false
+    },
+    {
+      "name": "user_id",
+      "type": "bigint(20) unsigned",
+      "constraints": "FK -> users(id), Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": true
+    },
+    {
+      "name": "job_notification_id",
+      "type": "bigint(20) unsigned",
+      "constraints": "FK -> job_applications(id), Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": true
+    },
+    {
+      "name": "type",
+      "type": "varchar(50)",
+      "constraints": "NOT NULL, Mặc định: 'approved'",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "is_read",
+      "type": "tinyint(1)",
+      "constraints": "NOT NULL, Mặc định: 0",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "message",
+      "type": "text",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "created_at",
+      "type": "timestamp",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "updated_at",
+      "type": "timestamp",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    }
+  ],
+  "password_reset_tokens": [
+    {
+      "name": "email",
+      "type": "varchar(255)",
+      "constraints": "Khóa chính (PK)",
+      "is_pk": true,
+      "is_fk": false
+    },
+    {
+      "name": "token",
+      "type": "varchar(255)",
+      "constraints": "NOT NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "created_at",
+      "type": "timestamp",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    }
+  ],
+  "profile_views": [
+    {
+      "name": "id",
+      "type": "bigint(20) unsigned",
+      "constraints": "Khóa chính (PK), Auto Increment",
+      "is_pk": true,
+      "is_fk": false
+    },
+    {
+      "name": "employer_id",
+      "type": "bigint(20) unsigned",
+      "constraints": "FK -> users(id), NOT NULL",
+      "is_pk": false,
+      "is_fk": true
+    },
+    {
+      "name": "user_id",
+      "type": "bigint(20) unsigned",
+      "constraints": "FK -> users(id), NOT NULL",
+      "is_pk": false,
+      "is_fk": true
+    },
+    {
+      "name": "resume_id",
+      "type": "bigint(20) unsigned",
+      "constraints": "FK -> resumes(id), Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": true
+    },
+    {
+      "name": "viewed_at",
+      "type": "timestamp",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "created_at",
+      "type": "timestamp",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "updated_at",
+      "type": "timestamp",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    }
+  ],
+  "resumes": [
+    {
+      "name": "id",
+      "type": "bigint(20) unsigned",
+      "constraints": "Khóa chính (PK), Auto Increment",
+      "is_pk": true,
+      "is_fk": false
+    },
+    {
+      "name": "user_id",
+      "type": "bigint(20) unsigned",
+      "constraints": "FK -> users(id), NOT NULL",
+      "is_pk": false,
+      "is_fk": true
+    },
+    {
+      "name": "title",
+      "type": "varchar(255)",
+      "constraints": "NOT NULL, Mặc định: 'CV Chua d?t tÛn'",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "fullname",
+      "type": "varchar(255)",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "candidate_title",
+      "type": "varchar(255)",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "email",
+      "type": "varchar(255)",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "phone",
+      "type": "varchar(50)",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "birthday",
+      "type": "varchar(50)",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "gender",
+      "type": "varchar(20)",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "address",
+      "type": "varchar(255)",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "website",
+      "type": "varchar(255)",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "avatar",
+      "type": "varchar(255)",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "theme_color",
+      "type": "varchar(50)",
+      "constraints": "NOT NULL, Mặc định: '#00b14f'",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "template",
+      "type": "varchar(50)",
+      "constraints": "NOT NULL, Mặc định: 'modern'",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "objective",
+      "type": "text",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "experience_data",
+      "type": "longtext",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "education_data",
+      "type": "longtext",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "skills_data",
+      "type": "longtext",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "projects_data",
+      "type": "longtext",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "certifications_data",
+      "type": "longtext",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "is_default",
+      "type": "tinyint(1)",
+      "constraints": "NOT NULL, Mặc định: 0",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "created_at",
+      "type": "timestamp",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "updated_at",
+      "type": "timestamp",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    }
+  ],
+  "saved_jobs": [
+    {
+      "name": "id",
+      "type": "bigint(20) unsigned",
+      "constraints": "Khóa chính (PK), Auto Increment",
+      "is_pk": true,
+      "is_fk": false
+    },
+    {
+      "name": "job_id",
+      "type": "bigint(20) unsigned",
+      "constraints": "FK -> jobs(id), NOT NULL",
+      "is_pk": false,
+      "is_fk": true
+    },
+    {
+      "name": "user_id",
+      "type": "bigint(20) unsigned",
+      "constraints": "FK -> users(id), NOT NULL",
+      "is_pk": false,
+      "is_fk": true
+    },
+    {
+      "name": "created_at",
+      "type": "timestamp",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "updated_at",
+      "type": "timestamp",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    }
+  ],
+  "support_conversations": [
+    {
+      "name": "id",
+      "type": "bigint(20) unsigned",
+      "constraints": "Khóa chính (PK), Auto Increment",
+      "is_pk": true,
+      "is_fk": false
+    },
+    {
+      "name": "session_id",
+      "type": "varchar(64)",
+      "constraints": "Duy nhất (Unique), NOT NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "user_id",
+      "type": "bigint(20) unsigned",
+      "constraints": "FK -> users(id), Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": true
+    },
+    {
+      "name": "user_name",
+      "type": "varchar(255)",
+      "constraints": "NOT NULL, Mặc định: 'Khách truy cập'",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "user_email",
+      "type": "varchar(255)",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "status",
+      "type": "enum('ai_answering','human_takeover','resolved')",
+      "constraints": "NOT NULL, Mặc định: 'ai_answering'",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "unread_for_admin",
+      "type": "int(11)",
+      "constraints": "NOT NULL, Mặc định: 0",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "unread_for_user",
+      "type": "int(11)",
+      "constraints": "NOT NULL, Mặc định: 0",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "last_message_at",
+      "type": "timestamp",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "created_at",
+      "type": "timestamp",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "updated_at",
+      "type": "timestamp",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    }
+  ],
+  "support_messages": [
+    {
+      "name": "id",
+      "type": "bigint(20) unsigned",
+      "constraints": "Khóa chính (PK), Auto Increment",
+      "is_pk": true,
+      "is_fk": false
+    },
+    {
+      "name": "support_conversation_id",
+      "type": "bigint(20) unsigned",
+      "constraints": "FK -> support_conversations(id), NOT NULL",
+      "is_pk": false,
+      "is_fk": true
+    },
+    {
+      "name": "sender_type",
+      "type": "enum('user','ai','admin')",
+      "constraints": "NOT NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "sender_id",
+      "type": "bigint(20) unsigned",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "message",
+      "type": "text",
+      "constraints": "NOT NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "is_read",
+      "type": "tinyint(1)",
+      "constraints": "NOT NULL, Mặc định: 0",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "created_at",
+      "type": "timestamp",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "updated_at",
+      "type": "timestamp",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    }
+  ],
+  "users": [
+    {
+      "name": "id",
+      "type": "bigint(20) unsigned",
+      "constraints": "Khóa chính (PK), Auto Increment",
+      "is_pk": true,
+      "is_fk": false
+    },
+    {
+      "name": "fullname",
+      "type": "varchar(255)",
+      "constraints": "NOT NULL, Mặc định: 'User'",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "email",
+      "type": "varchar(255)",
+      "constraints": "Duy nhất (Unique), NOT NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "email_verified_at",
+      "type": "timestamp",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "password",
+      "type": "varchar(255)",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "image",
+      "type": "varchar(255)",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "province",
+      "type": "varchar(255)",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "district",
+      "type": "varchar(255)",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "wards",
+      "type": "varchar(255)",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "location_detail",
+      "type": "varchar(255)",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "mobile",
+      "type": "varchar(255)",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "role",
+      "type": "enum('admin','user','employer')",
+      "constraints": "NOT NULL, Mặc định: 'user'",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "status",
+      "type": "tinyint(4)",
+      "constraints": "NOT NULL, Mặc định: 2",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "is_open_to_work",
+      "type": "tinyint(1)",
+      "constraints": "NOT NULL, Mặc định: 1",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "remember_token",
+      "type": "varchar(100)",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "created_at",
+      "type": "timestamp",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    },
+    {
+      "name": "updated_at",
+      "type": "timestamp",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false,
+      "is_fk": false
+    }
+  ],
+  "user_reports": [
+    {
+      "name": "id",
+      "type": "bigint(20) unsigned",
+      "constraints": "Khóa chính (PK), Auto Increment",
+      "is_pk": true
+    },
+    {
+      "name": "user_id",
+      "type": "bigint(20) unsigned",
+      "constraints": "Khóa ngoại (FK -> users.id), Nullable",
+      "is_pk": false
+    },
+    {
+      "name": "report_type",
+      "type": "varchar(50)",
+      "constraints": "NOT NULL, Mặc định: 'general'",
+      "is_pk": false
+    },
+    {
+      "name": "title",
+      "type": "varchar(255)",
+      "constraints": "NOT NULL",
+      "is_pk": false
+    },
+    {
+      "name": "content",
+      "type": "text",
+      "constraints": "NOT NULL",
+      "is_pk": false
+    },
+    {
+      "name": "attachment",
+      "type": "varchar(255)",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false
+    },
+    {
+      "name": "reporter_name",
+      "type": "varchar(150)",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false
+    },
+    {
+      "name": "reporter_email",
+      "type": "varchar(150)",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false
+    },
+    {
+      "name": "reporter_phone",
+      "type": "varchar(50)",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false
+    },
+    {
+      "name": "status",
+      "type": "tinyint(4)",
+      "constraints": "NOT NULL, Mặc định: 0",
+      "is_pk": false
+    },
+    {
+      "name": "admin_notes",
+      "type": "text",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false
+    },
+    {
+      "name": "resolved_by",
+      "type": "bigint(20) unsigned",
+      "constraints": "Khóa ngoại (FK -> users.id), Nullable",
+      "is_pk": false
+    },
+    {
+      "name": "resolved_at",
+      "type": "timestamp",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false
+    },
+    {
+      "name": "created_at",
+      "type": "timestamp",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false
+    },
+    {
+      "name": "updated_at",
+      "type": "timestamp",
+      "constraints": "Nullable, Mặc định: NULL",
+      "is_pk": false
+    }
+  ]
+}
