@@ -28,9 +28,6 @@
               <input type="file" id="banner_image" name="image" accept="image/*"
                 class="form-control @error('image') is-invalid @enderror"
                 onchange="previewBanner(this)" required>
-              <div class="form-text small text-muted">
-                💡 Kích thước khuyến nghị: <strong>1200 x 400 px</strong> hoặc <strong>1600 x 550 px</strong> (tỉ lệ ngang ~ 3:1). Nhờ công nghệ <em>Ambient Glow</em>, mọi kích thước ảnh (kể cả 16:9) đều sẽ hiển thị trọn vẹn 100% nội dung, tự động hòa sắc nền và không bao giờ bị cắt mất chữ hay logo.
-              </div>
               @if ($errors->has('image'))
                 <span class="invalid-feedback d-block">{{ $errors->first('image') }}</span>
               @endif
@@ -46,25 +43,24 @@
 
             {{-- Link liên kết (Tùy chọn) --}}
             <div class="mb-3">
-              <label class="form-label fw-semibold" for="link">Liên kết khi nhấp vào banner (Tùy chọn)</label>
+              <label class="form-label" for="link">Liên kết chuyển hướng (tùy chọn)</label>
               <input type="text" id="link" name="link"
                 placeholder="VD: /jobs hoặc link website công ty..."
                 class="form-control @error('link') is-invalid @enderror"
                 value="{{ old('link') }}">
-              <div class="form-text small text-muted">Để trống nếu không muốn đặt link chuyển trang.</div>
             </div>
 
             {{-- Trạng thái & Thứ tự --}}
-            <div class="row">
+            <div class="row g-2">
               <div class="col-6 mb-3">
-                <label class="form-label fw-semibold" for="status">Trạng thái</label>
-                <select class="form-select" name="status" id="status">
+                <label class="form-label" for="banner_status">Trạng thái</label>
+                <select class="form-select" name="status" id="banner_status">
                   <option value="1" {{ old('status', '1') == '1' ? 'selected' : '' }}>Hiển thị</option>
                   <option value="0" {{ old('status') == '0' ? 'selected' : '' }}>Ẩn</option>
                 </select>
               </div>
               <div class="col-6 mb-3">
-                <label class="form-label fw-semibold" for="sort_order">Thứ tự ưu tiên</label>
+                <label class="form-label" for="sort_order">Thứ tự ưu tiên</label>
                 <input type="number" id="sort_order" name="sort_order"
                   placeholder="0, 1, 2..."
                   class="form-control"
@@ -94,46 +90,46 @@
             <table class="table table-hover table-centered mb-0 align-middle">
               <thead class="table-light">
                 <tr>
-                  <th style="width: 50px;" class="text-center">#ID</th>
-                  <th style="width: 170px;">Hình ảnh</th>
-                  <th>Liên kết (Link)</th>
-                  <th style="width: 100px;" class="text-center">Trạng thái</th>
-                  <th style="width: 100px;">Ngày đăng</th>
-                  <th style="width: 90px;" class="text-center">Thao tác</th>
+                  <th style="width: 48px;" class="text-center">#ID</th>
+                  <th style="width: 145px;">Hình ảnh</th>
+                  <th>Liên kết</th>
+                  <th style="width: 1%;" class="text-center">Trạng thái</th>
+                  <th style="width: 1%;">Ngày đăng</th>
+                  <th style="width: 1%;" class="text-center">Thao tác</th>
                 </tr>
               </thead>
               <tbody>
                 @if ($banners->isNotEmpty())
                   @foreach ($banners as $banner)
                     <tr>
-                      <td class="fw-semibold text-center text-muted">#{{ $banner->id }}</td>
+                      <td class="fw-semibold text-center text-muted fs-12 text-nowrap">#{{ $banner->id }}</td>
                       <td>
                         <a href="{{ asset($banner->image) }}" target="_blank" title="Bấm để xem ảnh gốc">
                           <img src="{{ asset($banner->image) }}" alt="Banner #{{ $banner->id }}"
                             class="rounded border shadow-sm"
-                            style="width: 150px; height: 65px; object-fit: cover;">
+                            style="width: 130px; height: 56px; object-fit: cover;">
                         </a>
                       </td>
                       <td>
                         @if (!empty($banner->link))
-                          <a href="{{ $banner->link }}" target="_blank" class="text-truncate d-inline-block text-primary small text-decoration-none" style="max-width: 220px;" title="{{ $banner->link }}">
+                          <a href="{{ $banner->link }}" target="_blank" class="text-truncate d-inline-block text-primary fs-12 text-decoration-none" style="max-width: 180px;" title="{{ $banner->link }}">
                             <i class="ti ti-link me-1"></i>{{ $banner->link }}
                           </a>
                         @else
-                          <span class="text-muted small">Không có</span>
+                          <span class="text-muted fs-12">Không có</span>
                         @endif
                       </td>
-                      <td class="text-center">
+                      <td class="text-center text-nowrap">
                         @if ($banner->status == 1)
                           <span class="badge bg-success-subtle text-success border border-success-subtle">Hiển thị</span>
                         @else
                           <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">Đang ẩn</span>
                         @endif
                       </td>
-                      <td class="small text-muted">
+                      <td class="fs-12 text-muted text-nowrap">
                         {{ \Carbon\Carbon::parse($banner->created_at)->format('d/m/Y') }}
                       </td>
-                      <td class="text-center">
+                      <td class="text-center text-nowrap">
                         <div class="d-flex justify-content-center gap-1">
                           <a href="{{ route('admin.banner.edit', $banner->id) }}" class="btn btn-sm btn-outline-info" title="Sửa ảnh / liên kết">
                             <i class="ti ti-pencil"></i>

@@ -56,6 +56,12 @@
                   </a>
                 </li>
                 <li>
+                  <a class="dropdown-item tw-dd-subitem d-flex align-items-center justify-content-between" href="{{ route('jobs', ['no_cv' => 1]) }}">
+                    <span>• Việc làm không cần CV</span>
+                    <span class="badge rounded-pill" style="background:#0891b2; color:#fff; font-size: 9.5px; padding: 2px 6px;">Nhanh</span>
+                  </a>
+                </li>
+                <li>
                   <a class="dropdown-item tw-dd-subitem" href="{{ route('account.profileViews') }}">
                     • Nhà tuyển dụng xem hồ sơ bạn
                   </a>
@@ -116,8 +122,8 @@
         {{-- Right Side Actions --}}
         <div class="tw-nav-actions">
           @if (Auth::check() && Auth::user()->role === 'employer')
-            <a href="{{ route('employer.dashboard') }}" class="btn btn-sm fw-bold px-2.5 py-1 rounded-pill d-none d-xl-inline-flex align-items-center gap-1"
-              style="background: #0f172a; color: #4ade80; border: 1px solid rgba(255,255,255,0.25); font-size: 12px;">
+            <a href="{{ route('employer.dashboard') }}" class="btn btn-sm fw-bold px-2 py-1 rounded-pill d-none d-xl-inline-flex align-items-center gap-1 text-nowrap"
+              style="background: #0f172a; color: #4ade80; border: 1px solid rgba(255,255,255,0.25); font-size: 12px; flex-shrink: 0;">
               <i class="fa fa-pie-chart"></i> Cổng NTD &rarr;
             </a>
           @endif

@@ -46,6 +46,32 @@
     </div>
   </div>
 
+  <!-- Quick Reply Chips (Trả lời nhanh 1 chạm) -->
+  @php
+    $widgetQuickReplies = (Auth::user()->role === 'employer')
+      ? [
+          'Cảm ơn bạn đã quan tâm! Bên mình đang xem hồ sơ của bạn.',
+          'Vị trí này vẫn đang tuyển, bạn gửi thêm SĐT để HR liên hệ nhé!',
+          'Hồ sơ bạn khá phù hợp, bạn sắp xếp phỏng vấn thời gian nào được?',
+          'Bên mình sẽ gửi lịch phỏng vấn chi tiết qua email cho bạn nhé.',
+        ]
+      : [
+          'Chào anh/chị, em quan tâm vị trí này và muốn hỏi thêm thông tin ạ.',
+          'Em đã nộp hồ sơ, rất mong nhận được phản hồi từ Quý công ty ạ.',
+          'Vị trí này hiện còn nhận hồ sơ ứng tuyển không ạ?',
+          'Em có thể sắp xếp tham gia phỏng vấn theo lịch của công ty ạ.',
+        ];
+  @endphp
+  <div id="chatWidgetQuickReplies" class="px-2 py-1.5 bg-white border-top d-flex gap-1.5 overflow-auto" style="scrollbar-width: none; white-space: nowrap;">
+    @foreach ($widgetQuickReplies as $qr)
+      <button type="button" class="btn btn-sm py-0.5 px-2 rounded-pill tw-quick-reply-chip"
+        data-text="{{ $qr }}"
+        style="font-size: 11px; background: #f0fdf4; color: #047857; border: 1px solid #bbf7d0; flex-shrink: 0;">
+        {{ \Illuminate\Support\Str::limit($qr, 34) }}
+      </button>
+    @endforeach
+  </div>
+
   <!-- Footer Input -->
   <div class="tw-chat-footer p-2 bg-white border-top" style="border-bottom-left-radius: 12px; border-bottom-right-radius: 12px;">
     <form id="chatWidgetForm" class="d-flex align-items-center gap-2 m-0">
@@ -207,9 +233,7 @@
 }
 </style>
 
-<!-- Pusher Client JS -->
-<script src="https://js.pusher.com/8.2.0/pusher.min.js"></script>
-
+<!-- Dùng chung 1 kết nối Pusher bất đồng bộ từ partials.realtime_pusher -->
 <script>
 $(document).ready(function() {
   var activeConversationId = null;
@@ -219,34 +243,26 @@ $(document).ready(function() {
   var activePusherChannel = null;
 
   var currentUserId = {{ Auth::id() }};
-  var pusherKey = "{{ config('broadcasting.connections.pusher.key') }}";
-  var pusherCluster = "{{ config('broadcasting.connections.pusher.options.cluster', 'ap1') }}";
 
-  // Khởi tạo Pusher nếu đã cấu hình Key
-  if (pusherKey && pusherKey.trim() !== '') {
-    try {
-      pusherClient = new Pusher(pusherKey, {
-        cluster: pusherCluster,
-        authEndpoint: '/broadcasting/auth',
-        auth: {
-          headers: {
-            'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
-          }
-        }
-      });
-
-      // Lắng nghe kênh thông báo người dùng riêng để cập nhật số tin chưa đọc
-      var userChannel = pusherClient.subscribe('private-user.' + currentUserId);
+  function bindWidgetPusher(pusher, userChannel) {
+    if (!pusher) return;
+    pusherClient = pusher;
+    if (userChannel) {
       userChannel.bind('message.sent', function(data) {
         updateUnreadBadge();
-        // Nếu đang mở đúng cuộc trò chuyện này
         if (activeConversationId && activeConversationId == data.conversation_id) {
           appendMessageIfNew(data);
         }
       });
-    } catch (e) {
-      console.warn("Pusher initialization skipped or failed:", e);
     }
+  }
+
+  if (window.__appPusher) {
+    bindWidgetPusher(window.__appPusher, window.__appUserChannel);
+  } else {
+    window.addEventListener('app:pusher-ready', function(e) {
+      if (e.detail) bindWidgetPusher(e.detail.pusher, e.detail.userChannel);
+    }, { once: true });
   }
 
   // Bấm nút "Chat với nhà tuyển dụng" hoặc "Nhắn tin cho ứng viên"
@@ -324,13 +340,17 @@ $(document).ready(function() {
       });
     }
 
-    // Polling tự động mỗi 3 giây làm fallback mượt mà
+    // Đồng bộ nhanh mỗi 1.2 giây bằng after_id (chỉ kéo tin mới, không chồng request)
     if (pollInterval) clearInterval(pollInterval);
+    var isPollInFlight = false;
     pollInterval = setInterval(function() {
-      if ($('#twChatWidget').is(':visible') && activeConversationId) {
-        loadMessages(activeConversationId, true);
+      if (!document.hidden && !isPollInFlight && $('#twChatWidget').is(':visible') && activeConversationId) {
+        isPollInFlight = true;
+        loadMessages(activeConversationId, true, function() {
+          isPollInFlight = false;
+        });
       }
-    }, 3000);
+    }, 1200);
   }
 
   $('#chatWidgetDelete').on('click', function() {
@@ -375,13 +395,36 @@ $(document).ready(function() {
     activeConversationId = null;
   });
 
-  function loadMessages(conversationId, isBackgroundPoll) {
+  function playChatPing() {
+    try {
+      var AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      var ctx = new AudioCtx();
+      var osc = ctx.createOscillator();
+      var gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(880, ctx.currentTime);
+      gain.gain.setValueAtTime(0.05, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.16);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.16);
+    } catch (e) {}
+  }
+
+  function loadMessages(conversationId, isBackgroundPoll, onDone) {
     if (!isBackgroundPoll) {
       $('#chatWidgetMessages').html('<div class="text-center text-muted py-4 small" id="chatWidgetLoading"><i class="fa fa-spinner fa-spin me-1"></i> Đang tải tin nhắn...</div>');
     }
 
+    var reqUrl = "/account/chat/messages/" + conversationId;
+    if (isBackgroundPoll && lastLoadedMessageId > 0) {
+      reqUrl += "?after_id=" + lastLoadedMessageId;
+    }
+
     $.ajax({
-      url: "/account/chat/messages/" + conversationId,
+      url: reqUrl,
       type: "GET",
       success: function(res) {
         if (res.status && res.messages) {
@@ -389,21 +432,30 @@ $(document).ready(function() {
             $('#chatWidgetMessages').empty();
           }
           if (res.messages.length === 0 && !isBackgroundPoll) {
-            $('#chatWidgetMessages').html('<div class="text-center text-muted py-4 small">Chưa có tin nhắn nào. Hãy gửi lời chào để bắt đầu cuộc trò chuyện!</div>');
+            $('#chatWidgetMessages').html('<div class="text-center text-muted py-4 small">Chưa có tin nhắn nào. Hãy gửi lời chào hoặc bấm gợi ý trả lời nhanh bên dưới!</div>');
           } else {
             var hasNew = false;
+            var hasIncomingFromOther = false;
             res.messages.forEach(function(msg) {
               if (msg.id > lastLoadedMessageId) {
+                $('#chatWidgetMessages .text-muted').remove();
                 appendMessageToUI(msg);
                 lastLoadedMessageId = Math.max(lastLoadedMessageId, msg.id);
                 hasNew = true;
+                if (!msg.is_me) hasIncomingFromOther = true;
               }
             });
             if (hasNew || !isBackgroundPoll) {
               scrollChatToBottom();
             }
+            if (isBackgroundPoll && hasIncomingFromOther) {
+              playChatPing();
+            }
           }
         }
+      },
+      complete: function() {
+        if (typeof onDone === 'function') onDone();
       }
     });
   }
@@ -444,6 +496,14 @@ $(document).ready(function() {
     }
   }
 
+  // Gửi nhanh khi bấm nút gợi ý Quick Reply
+  $(document).on('click', '#chatWidgetQuickReplies .tw-quick-reply-chip', function() {
+    var txt = $(this).data('text');
+    if (!txt || !activeConversationId) return;
+    $('#chatWidgetInput').val(txt);
+    $('#chatWidgetForm').trigger('submit');
+  });
+
   // Gửi tin nhắn
   $('#chatWidgetForm').on('submit', function(e) {
     e.preventDefault();
@@ -452,7 +512,7 @@ $(document).ready(function() {
     var message = $('#chatWidgetInput').val().trim();
     if (!message) return;
 
-    $('#chatWidgetInput').val('');
+    $('#chatWidgetInput').val('').focus();
     $('#chatWidgetBtnSend').prop('disabled', true);
 
     $.ajax({
@@ -464,6 +524,7 @@ $(document).ready(function() {
       },
       success: function(res) {
         $('#chatWidgetBtnSend').prop('disabled', false);
+        $('#chatWidgetInput').focus();
         if (res.status && res.message) {
           appendMessageIfNew(res.message);
         }
@@ -476,8 +537,9 @@ $(document).ready(function() {
     });
   });
 
-  // Cập nhật số tin nhắn chưa đọc
+  // Cập nhật số tin nhắn chưa đọc mỗi 5 giây
   function updateUnreadBadge() {
+    if (document.hidden) return;
     $.get("{{ route('chat.unreadCount') }}", function(data) {
       if (data && data.count > 0) {
         $('.chat-unread-badge').text(data.count).show();
@@ -488,7 +550,7 @@ $(document).ready(function() {
   }
 
   updateUnreadBadge();
-  setInterval(updateUnreadBadge, 15000); // kiểm tra badge mỗi 15s
+  setInterval(updateUnreadBadge, 30000);
 });
 </script>
 @endif

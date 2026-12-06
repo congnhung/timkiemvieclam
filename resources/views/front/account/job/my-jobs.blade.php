@@ -8,34 +8,77 @@
   <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-3">
     <div>
       <h5 class="fw-bold text-dark mb-1">Danh sách Chiến dịch Tuyển dụng</h5>
-      <p class="text-muted small mb-0">Theo dõi trạng thái hiển thị, gia hạn thời gian nhận hồ sơ và duyệt ứng viên theo từng chiến dịch.</p>
+      <p class="text-muted small mb-0">Quản lý chiến dịch theo Phòng ban / Bộ phận, Ngành nghề và duyệt CV ứng viên riêng cho từng vị trí.</p>
     </div>
-    <div class="d-flex gap-2">
-      <form action="{{ route('account.myJobs') }}" method="GET" class="d-flex gap-2">
-        <input type="hidden" name="status" value="{{ $statusFilter ?? 'all' }}">
-        <input value="{{ Request::get('keyword') }}" type="text" name="keyword" id="keyword"
-          placeholder="Tìm theo tiêu đề tin..." class="form-control form-control-sm" style="min-width: 210px;">
-        <button type="submit" class="btn btn-sm text-white px-3 fw-semibold" style="background: #00b14f;">Tìm</button>
-      </form>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      @if (!empty($activePlan))
+        <a href="{{ route('employer.billing') }}" class="btn btn-sm btn-light border text-dark text-decoration-none">
+          <i class="fa fa-diamond text-success me-1"></i>
+          <strong>{{ $activePlan['name'] }}</strong>
+          <span class="text-muted">({{ $activePlan['used_jobs'] }}/{{ $activePlan['job_limit'] > 0 ? $activePlan['job_limit'] : '∞' }} tin)</span>
+        </a>
+      @endif
+      <a href="{{ route('account.createJob') }}" class="btn btn-sm text-white px-3 fw-semibold" style="background: #00b14f;">
+        <i class="fa fa-plus me-1"></i> Đăng tin mới
+      </a>
     </div>
   </div>
 
-  {{-- Status Filter Tabs (Chuẩn TopCV Smart Recruitment) --}}
+  {{-- Multi-Department & Career Filter Bar --}}
+  <form action="{{ route('account.myJobs') }}" method="GET" class="row g-2 mb-3 p-3 rounded-3 border" style="background: #f8fafc;">
+    <input type="hidden" name="status" value="{{ $statusFilter ?? 'all' }}">
+    <div class="col-md-3">
+      <select name="department" class="form-select form-select-sm" onchange="this.form.submit()">
+        <option value="">-- Tất cả Phòng ban / Bộ phận --</option>
+        @foreach (($departments ?? collect()) as $deptName => $deptCount)
+          <option value="{{ $deptName }}" {{ Request::get('department') === $deptName ? 'selected' : '' }}>
+            {{ $deptName }} ({{ $deptCount }} tin)
+          </option>
+        @endforeach
+      </select>
+    </div>
+    <div class="col-md-3">
+      <select name="career_id" class="form-select form-select-sm" onchange="this.form.submit()">
+        <option value="">-- Tất cả Ngành nghề --</option>
+        @foreach (($employerCareers ?? collect()) as $cItem)
+          <option value="{{ $cItem['id'] }}" {{ (string) Request::get('career_id') === (string) $cItem['id'] ? 'selected' : '' }}>
+            {{ $cItem['name'] }} ({{ $cItem['count'] }} tin)
+          </option>
+        @endforeach
+      </select>
+    </div>
+    <div class="col-md-4">
+      <input value="{{ Request::get('keyword') }}" type="text" name="keyword" id="keyword"
+        placeholder="Tìm theo tiêu đề tin tuyển dụng..." class="form-control form-control-sm">
+    </div>
+    <div class="col-md-2 d-flex gap-1">
+      <button type="submit" class="btn btn-sm text-white fw-semibold flex-grow-1" style="background: #00b14f;">
+        <i class="fa fa-filter me-1"></i> Lọc
+      </button>
+      @if (Request::filled('department') || Request::filled('career_id') || Request::filled('keyword'))
+        <a href="{{ route('account.myJobs', ['status' => $statusFilter ?? 'all']) }}" class="btn btn-sm btn-outline-secondary" title="Xóa bộ lọc">
+          <i class="fa fa-refresh"></i>
+        </a>
+      @endif
+    </div>
+  </form>
+
+  {{-- Status Filter Tabs --}}
   @php $curTab = $statusFilter ?? 'all'; @endphp
   <div class="tw-status-tabs">
-    <a href="{{ route('account.myJobs', ['status' => 'all', 'keyword' => Request::get('keyword')]) }}"
+    <a href="{{ route('account.myJobs', array_merge(request()->query(), ['status' => 'all', 'page' => 1])) }}"
       class="tw-status-tab {{ $curTab === 'all' ? 'active' : '' }}">
       Tất cả tin <span class="badge rounded-pill bg-secondary-subtle text-dark">{{ $tabCounts['all'] ?? 0 }}</span>
     </a>
-    <a href="{{ route('account.myJobs', ['status' => 'active', 'keyword' => Request::get('keyword')]) }}"
+    <a href="{{ route('account.myJobs', array_merge(request()->query(), ['status' => 'active', 'page' => 1])) }}"
       class="tw-status-tab {{ $curTab === 'active' ? 'active' : '' }}">
       Đang hiển thị <span class="badge rounded-pill bg-success-subtle text-success">{{ $tabCounts['active'] ?? 0 }}</span>
     </a>
-    <a href="{{ route('account.myJobs', ['status' => 'pending', 'keyword' => Request::get('keyword')]) }}"
+    <a href="{{ route('account.myJobs', array_merge(request()->query(), ['status' => 'pending', 'page' => 1])) }}"
       class="tw-status-tab {{ $curTab === 'pending' ? 'active' : '' }}">
       Chờ Admin duyệt <span class="badge rounded-pill bg-warning-subtle text-warning">{{ $tabCounts['pending'] ?? 0 }}</span>
     </a>
-    <a href="{{ route('account.myJobs', ['status' => 'closed', 'keyword' => Request::get('keyword')]) }}"
+    <a href="{{ route('account.myJobs', array_merge(request()->query(), ['status' => 'closed', 'page' => 1])) }}"
       class="tw-status-tab {{ $curTab === 'closed' ? 'active' : '' }}">
       Tạm dừng / Hết hạn <span class="badge rounded-pill bg-danger-subtle text-danger">{{ $tabCounts['closed'] ?? 0 }}</span>
     </a>
@@ -63,9 +106,27 @@
             @endphp
             <tr>
               <td class="py-3">
-                <a href="{{ route('JobDetail_employer', $job->id) }}" class="fw-bold text-dark text-decoration-none d-block mb-0.5" style="font-size: 14.5px;">
+                <a href="{{ route('JobDetail_employer', $job->id) }}" class="fw-bold text-dark text-decoration-none d-block mb-1" style="font-size: 14.5px;">
                   {{ strip_tags($job->title) }}
                 </a>
+                <div class="d-flex flex-wrap align-items-center gap-1 mb-1">
+                  @if (!empty($job->department))
+                    <a href="{{ route('employer.candidates', ['department' => $job->department]) }}"
+                      class="badge rounded-pill text-decoration-none"
+                      style="background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; font-size: 11px; font-weight: 600;"
+                      title="Lọc toàn bộ CV của {{ $job->department }} trên ATS">
+                      <i class="fa fa-sitemap me-1"></i>{{ $job->department }}
+                    </a>
+                  @endif
+                  @if (!empty($job->career))
+                    <a href="{{ route('employer.candidates', ['career_id' => $job->career_id]) }}"
+                      class="badge rounded-pill text-decoration-none"
+                      style="background: #f8fafc; color: #475569; border: 1px solid #e2e8f0; font-size: 11px; font-weight: 500;"
+                      title="Lọc toàn bộ CV ngành {{ $job->career->name }} trên ATS">
+                      <i class="fa fa-tag me-1"></i>{{ $job->career->name }}
+                    </a>
+                  @endif
+                </div>
                 <div class="text-muted small">
                   <span class="fw-medium text-success">{{ $job->salary ?: 'Thỏa thuận' }}</span>
                   · {{ $job->jobType->name ?? 'Toàn thời gian' }}
@@ -128,9 +189,22 @@
                         <i class="fa fa-calendar-plus-o me-2"></i>Gia hạn thêm 15 ngày
                       </button>
                     </li>
+                    @if (!empty($activePlan['allow_featured']))
+                      <li>
+                        <button type="button" class="dropdown-item py-1.5 fw-medium" style="color: #d97706;" onclick="submitJobAction('push-top-form-{{ $job->id }}')">
+                          <i class="fa fa-rocket me-2"></i>Đẩy Top & Tin Nổi bật
+                        </button>
+                      </li>
+                    @else
+                      <li>
+                        <a class="dropdown-item py-1.5 text-muted" href="{{ route('employer.billing') }}">
+                          <i class="fa fa-lock me-2"></i>Đẩy Top (Gói Pro/VIP)
+                        </a>
+                      </li>
+                    @endif
                     @if ($job->status != 0)
                       <li>
-                        <button type="button" class="dropdown-item py-1.5 {{ $job->status == 1 ? 'text-warning' : 'text-primary' }}" onclick="submitJobAction('toggle-job-form-{{ $job->id }}')">
+                        <button type="button" class="dropdown-item py-1.5" style="color: {{ $job->status == 1 ? '#b45309' : '#0284c7' }};" onclick="submitJobAction('toggle-job-form-{{ $job->id }}')">
                           <i class="fa {{ $job->status == 1 ? 'fa-pause' : 'fa-play' }} me-2"></i>{{ $job->status == 1 ? 'Tạm dừng nhận hồ sơ' : 'Mở lại nhận hồ sơ' }}
                         </button>
                       </li>
@@ -170,6 +244,7 @@
         <input type="hidden" name="id" value="{{ $job->id }}">
       </form>
       <form id="extend-job-form-{{ $job->id }}" action="{{ route('account.extendJob', $job->id) }}" method="POST" class="d-none">@csrf</form>
+      <form id="push-top-form-{{ $job->id }}" action="{{ route('account.pushJobTop', $job->id) }}" method="POST" class="d-none">@csrf</form>
       <form id="toggle-job-form-{{ $job->id }}" action="{{ route('account.toggleJobStatus', $job->id) }}" method="POST" class="d-none">@csrf</form>
     @endforeach
   @endif

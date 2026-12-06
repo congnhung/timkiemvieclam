@@ -157,7 +157,11 @@
                         }
                     }
                   @endphp
-                  @if ($previewResumeId)
+                  @if ($app->cv_type === 'quick' || $app->cv_path === 'quick:no_cv')
+                    <span class="badge rounded-pill" style="background: #ecfeff; color: #0e7490; border: 1px solid #a5f3fc; font-size: 10.5px !important;">
+                      <i class="fa fa-bolt me-1"></i>Ứng tuyển nhanh (Không CV)
+                    </span>
+                  @elseif ($previewResumeId)
                     <a href="{{ route('cv.preview', $previewResumeId) }}" target="_blank" class="small text-decoration-none fw-medium" style="color: #00b14f;">
                       <i class="fa fa-id-card-o me-1"></i>Xem CV Online
                     </a>
@@ -186,6 +190,29 @@
               </td>
 
               <td class="py-3">
+                @php
+                  $rounds = $app->interviews ?? collect();
+                  $curRoundNum = $app->current_round_number;
+                  $curRoundName = $app->current_round_name;
+                @endphp
+                <div class="mb-1 d-flex flex-wrap align-items-center gap-1">
+                  <span class="badge rounded-pill" style="background: #ede9fe; color: #6d28d9; border: 1px solid #ddd6fe; font-size: 11px !important;">
+                    {{ $curRoundName }}
+                  </span>
+                  @if ($rounds->count() > 1)
+                    @foreach ($rounds as $rd)
+                      @php
+                        $rdBg = $rd->result === 'passed' ? '#dcfce7' : ($rd->result === 'failed' ? '#fee2e2' : '#e0f2fe');
+                        $rdColor = $rd->result === 'passed' ? '#15803d' : ($rd->result === 'failed' ? '#b91c1c' : '#0369a1');
+                        $rdIcon = $rd->result === 'passed' ? '✓' : ($rd->result === 'failed' ? '✕' : '•');
+                      @endphp
+                      <span class="badge rounded-pill" style="background: {{ $rdBg }}; color: {{ $rdColor }}; font-size: 10px !important;" title="{{ $rd->round_name }}">
+                        V{{ $rd->round_number }} {{ $rdIcon }}
+                      </span>
+                    @endforeach
+                  @endif
+                </div>
+
                 @if ($ivDate)
                   <div class="fw-semibold text-dark">
                     {{ $ivDate->format('H:i - d/m/Y') }}
@@ -216,7 +243,7 @@
               <td class="py-3">
                 @if ($app->status == 2)
                   <span class="badge rounded-pill" style="background: #e0f2fe; color: #0284c7; border: 1px solid #bae6fd;">
-                    Chờ phỏng vấn
+                    Chờ PV Vòng {{ $curRoundNum }}
                   </span>
                   @php $cResp = $app->candidate_response ?? 'pending'; @endphp
                   <div class="mt-1">
@@ -240,36 +267,79 @@
                   </div>
                 @elseif ($app->status == 3)
                   <span class="badge rounded-pill" style="background: #dcfce7; color: #15803d; border: 1px solid #86efac;">
-                    <i class="fa fa-check me-1"></i>CV Đã đạt
+                    <i class="fa fa-check me-1"></i>Trúng tuyển (Qua {{ $rounds->count() ?: 1 }} vòng)
                   </span>
+                  @if (!empty($app->offer_start_date) || !empty($app->offer_salary))
+                    <div class="mt-1 p-1.5 rounded-2 border" style="background: #f0fdf4; border-color: #bbf7d0 !important; font-size: 11px; line-height: 1.45;">
+                      @if (!empty($app->offer_start_date))
+                        <div class="text-dark"><strong>Đi làm:</strong> {{ \Carbon\Carbon::parse($app->offer_start_date)->format('H:i d/m/Y') }}</div>
+                      @endif
+                      @if (!empty($app->offer_salary))
+                        <div class="text-success fw-semibold">Lương: {{ Str::limit($app->offer_salary, 32) }}</div>
+                      @endif
+                    </div>
+                  @endif
+                  <div class="mt-1">
+                    @if ($app->offer_response === 'accepted')
+                      <span class="badge rounded-pill" style="background:#dcfce7; color:#15803d; font-size:10.5px !important;">
+                        <i class="fa fa-thumbs-up me-1"></i>UV đã xác nhận đi làm
+                      </span>
+                    @elseif ($app->offer_response === 'declined')
+                      <span class="badge rounded-pill" style="background:#fef3c7; color:#b45309; font-size:10.5px !important;" title="{{ $app->offer_response_note }}">
+                        <i class="fa fa-times-circle me-1"></i>UV từ chối Offer
+                      </span>
+                    @elseif (!empty($app->offer_start_date) || !empty($app->offer_salary))
+                      <span class="text-muted" style="font-size:11px;">Chờ UV xác nhận nhận việc</span>
+                    @endif
+                  </div>
                 @elseif ($app->status == 4)
                   <span class="badge rounded-pill" style="background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca;">
-                    Chưa phù hợp
+                    Chưa phù hợp (Vòng {{ $curRoundNum }})
                   </span>
+                @endif
+
+                @php $lastMail = ($app->emailLogs ?? collect())->first(); @endphp
+                @if ($lastMail)
+                  <div class="mt-1">
+                    @if ($lastMail->status === 'sent')
+                      <span class="badge rounded-pill" style="background: #f0fdf4; color: #15803d; border: 1px solid #bbf7d0; font-size: 10px !important;"
+                        title="{{ $lastMail->subject }}">
+                        <i class="fa fa-envelope-o me-1"></i>Đã gửi Gmail ({{ optional($lastMail->sent_at)->format('H:i d/m') }})
+                      </span>
+                    @else
+                      <span class="badge rounded-pill" style="background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; font-size: 10px !important;"
+                        title="{{ $lastMail->error_message }}">
+                        <i class="fa fa-exclamation-triangle me-1"></i>Gửi Gmail lỗi
+                      </span>
+                    @endif
+                  </div>
                 @endif
               </td>
 
               <td class="py-3 text-end text-nowrap">
-                <div class="d-inline-flex align-items-center gap-1">
+                <div class="d-inline-flex flex-wrap justify-content-end align-items-center gap-1">
                   @if ($app->status == 2)
-                    {{-- Chốt Đạt nhanh 1-click sau phỏng vấn --}}
-                    <form action="{{ route('process.application', ['id' => $app->id]) }}" method="POST" class="d-inline m-0"
-                      onsubmit="return confirm('Xác nhận ứng viên này ĐẠT phỏng vấn (Trúng tuyển) và gửi thông báo chúc mừng?');">
-                      @csrf
-                      <input type="hidden" name="id" value="{{ $app->id }}">
-                      <input type="hidden" name="approval_status" value="3">
-                      <button type="submit" class="btn btn-sm text-white" style="background: #00b14f;" title="Chốt ứng viên Đạt phỏng vấn">
-                        <i class="fa fa-check"></i> <span>Chốt Đạt</span>
-                      </button>
-                    </form>
+                    {{-- Nút Đỗ vòng này & Hẹn vòng tiếp theo (Vòng 1 -> Vòng 2 -> Vòng 3) --}}
+                    <button type="button" class="btn btn-sm text-white" style="background: #0284c7;"
+                      data-bs-toggle="modal" data-bs-target="#ivNextRoundModal{{ $app->id }}"
+                      title="Chốt ĐỖ Vòng {{ $curRoundNum }} & gửi Gmail mời phỏng vấn Vòng {{ $app->next_round_number }}">
+                      <i class="fa fa-arrow-circle-right"></i> <span>Đỗ V{{ $curRoundNum }} &rarr; V{{ $app->next_round_number }}</span>
+                    </button>
+
+                    {{-- Chốt Trúng tuyển chính thức & Gửi Thư mời nhận việc (Offer Letter) --}}
+                    <button type="button" class="btn btn-sm text-white" style="background: #00b14f;"
+                      data-bs-toggle="modal" data-bs-target="#ivHireOfferModal{{ $app->id }}"
+                      title="Chốt Trúng tuyển, nhập ngày đi làm & lương chính thức (gửi Gmail Offer)">
+                      <i class="fa fa-trophy"></i> <span>Trúng tuyển</span>
+                    </button>
 
                     {{-- Chốt Không đạt nhanh --}}
                     <form action="{{ route('process.application', ['id' => $app->id]) }}" method="POST" class="d-inline m-0"
-                      onsubmit="return confirm('Đánh dấu hồ sơ Chưa phù hợp sau buổi phỏng vấn?');">
+                      onsubmit="return confirm('Đánh dấu ứng viên Chưa phù hợp sau Vòng {{ $curRoundNum }} và gửi Gmail cảm ơn?');">
                       @csrf
                       <input type="hidden" name="id" value="{{ $app->id }}">
                       <input type="hidden" name="approval_status" value="4">
-                      <button type="submit" class="btn btn-sm btn-light border text-danger" title="Không đạt">
+                      <button type="submit" class="btn btn-sm btn-light border text-danger" title="Không đạt & gửi Gmail cảm ơn">
                         <i class="fa fa-times"></i>
                       </button>
                     </form>
@@ -277,7 +347,7 @@
 
                   <button type="button" class="btn btn-sm btn-light border"
                     data-bs-toggle="modal" data-bs-target="#ivEditModal{{ $app->id }}" title="Đổi lịch hẹn hoặc cập nhật kết quả">
-                    <i class="fa fa-sliders"></i> <span>{{ $app->status == 2 ? 'Đổi lịch' : 'Cập nhật' }}</span>
+                    <i class="fa fa-sliders"></i> <span>{{ $app->status == 2 ? 'Đổi lịch' : 'Chi tiết' }}</span>
                   </button>
                 </div>
               </td>
@@ -291,24 +361,257 @@
       {{ $interviews->links() }}
     </div>
 
-    {{-- Modals chỉnh sửa lịch hẹn & trạng thái --}}
+    {{-- Modals chỉnh sửa lịch hẹn & Chốt đỗ vòng -> Hẹn vòng tiếp theo --}}
     @foreach ($interviews as $app)
+      @php
+        $appRounds = $app->interviews ?? collect();
+        $nextRoundNum = $app->next_round_number;
+        $nextRoundDefaultName = \App\Models\Interview::defaultRoundName($nextRoundNum);
+      @endphp
+
+      {{-- Modal 1: Chốt ĐỖ vòng hiện tại & Hẹn lịch Vòng tiếp theo (Gửi Gmail thật) --}}
+      @if ($app->status == 2)
+        <div class="modal fade" id="ivNextRoundModal{{ $app->id }}" tabindex="-1" aria-hidden="true">
+          <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content" style="border-radius: 14px; overflow: hidden;">
+              <div class="modal-header text-white" style="background: linear-gradient(135deg, #0f172a 0%, #0284c7 100%);">
+                <h5 class="modal-title text-white fs-6 fw-bold mb-0">
+                  <i class="fa fa-arrow-circle-right me-1"></i>
+                  Chốt ĐỖ Vòng {{ $app->current_round_number }} & Mời phỏng vấn Vòng {{ $nextRoundNum }} — {{ $app->user->fullname ?? 'Ứng viên' }}
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+              </div>
+              <form action="{{ route('process.application', ['id' => $app->id]) }}" method="POST">
+                @csrf
+                <input type="hidden" name="id" value="{{ $app->id }}">
+                <input type="hidden" name="approval_status" value="2">
+                <input type="hidden" name="advance_round" value="1">
+                <input type="hidden" name="round_number" value="{{ $nextRoundNum }}">
+                <div class="modal-body p-4" style="font-size: 13.5px;">
+                  <div class="p-3 rounded-3 mb-3" style="background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46;">
+                    <strong><i class="fa fa-check-circle me-1"></i> Kết quả {{ $app->current_round_name }}: ĐẠT YÊU CẦU</strong>
+                    <div class="small mt-1">
+                      Hệ thống sẽ đánh dấu <strong>Vòng {{ $app->current_round_number }} = Đạt</strong>, tạo lịch <strong>Vòng {{ $nextRoundNum }}</strong> và tự động gửi thông báo web kèm <strong>Email trực tiếp tới {{ $app->user->email ?? 'Gmail ứng viên' }}</strong>.
+                    </div>
+                  </div>
+
+                  <div class="mb-3">
+                    <label class="form-label fw-semibold">Nhận xét đánh giá sau Vòng {{ $app->current_round_number }} (Tùy chọn)</label>
+                    <textarea name="evaluation_notes" rows="2" class="form-control"
+                      placeholder="VD: Kỹ năng chuyên môn vững, tư duy tốt, phù hợp văn hóa nhóm — đề xuất vào vòng tiếp theo..."></textarea>
+                  </div>
+
+                  <div class="p-3 rounded-3 mb-3 border" style="background: #f8fafc;">
+                    <div class="fw-bold text-primary mb-2.5">
+                      <i class="fa fa-calendar-plus-o me-1"></i> Thiết lập lịch phỏng vấn Vòng {{ $nextRoundNum }}
+                    </div>
+                    <div class="row g-3">
+                      <div class="col-md-12">
+                        <label class="form-label small fw-semibold">Tên vòng phỏng vấn *</label>
+                        <input type="text" name="round_name" class="form-control" value="{{ $nextRoundDefaultName }}" required>
+                      </div>
+                      <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Ngày & Giờ phỏng vấn Vòng {{ $nextRoundNum }} *</label>
+                        <input type="datetime-local" name="interview_date" class="form-control" required>
+                      </div>
+                      <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Hình thức phỏng vấn</label>
+                        <select name="interview_type" class="form-select">
+                          <option value="online" {{ $app->interview_type === 'online' ? 'selected' : '' }}>Online (Google Meet / Zoom)</option>
+                          <option value="offline" {{ $app->interview_type !== 'online' ? 'selected' : '' }}>Trực tiếp tại văn phòng</option>
+                        </select>
+                      </div>
+                      <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Link phòng họp hoặc Địa chỉ *</label>
+                        <input type="text" name="interview_location" class="form-control"
+                          value="{{ $app->interview_location }}" placeholder="https://meet.google.com/... hoặc địa chỉ phòng họp" required>
+                      </div>
+                      <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Người phỏng vấn / Liên hệ (HR)</label>
+                        <input type="text" name="interview_contact" class="form-control"
+                          value="{{ $app->interview_contact ?? (Auth::user()->fullname . ' - ' . (Auth::user()->mobile ?? '')) }}">
+                      </div>
+                      <div class="col-12">
+                        <label class="form-label small fw-semibold">Lưu ý chuẩn bị cho Vòng {{ $nextRoundNum }}</label>
+                        <textarea name="interview_notes" rows="2" class="form-control" placeholder="VD: Vui lòng chuẩn bị laptop để demo dự án hoặc làm bài test kỹ thuật..."></textarea>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label class="form-label fw-semibold">Lời nhắn gửi kèm trong Email (Tùy chọn)</label>
+                    <textarea name="message" rows="2" class="form-control" placeholder="Để trống nếu muốn dùng lời chúc mừng chuẩn của TopWork..."></textarea>
+                  </div>
+                </div>
+                <div class="modal-footer">
+                  <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Hủy</button>
+                  <button type="submit" class="btn text-white fw-semibold px-4" style="background: #0284c7;">
+                    <i class="fa fa-paper-plane me-1"></i> Chốt Đỗ V{{ $app->current_round_number }} & Gửi Gmail mời V{{ $nextRoundNum }}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      @endif
+
+      {{-- Modal 1B: Chốt TRÚNG TUYỂN & Gửi Thư mời nhận việc (Offer Letter) qua Gmail --}}
+      @if ($app->status == 2)
+        <div class="modal fade" id="ivHireOfferModal{{ $app->id }}" tabindex="-1" aria-hidden="true">
+          <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content" style="border-radius: 14px; overflow: hidden;">
+              <div class="modal-header text-white" style="background: linear-gradient(135deg, #0f172a 0%, #059669 100%);">
+                <h5 class="modal-title text-white fs-6 fw-bold mb-0">
+                  <i class="fa fa-trophy me-1"></i>
+                  Chốt TRÚNG TUYỂN & Gửi Thư mời nhận việc (Offer): {{ $app->user->fullname ?? 'Ứng viên' }}
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+              </div>
+              <form action="{{ route('process.application', ['id' => $app->id]) }}" method="POST">
+                @csrf
+                <input type="hidden" name="id" value="{{ $app->id }}">
+                <input type="hidden" name="approval_status" value="3">
+                <div class="modal-body p-4" style="font-size: 13.5px;">
+                  <div class="p-3 rounded-3 mb-3" style="background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46;">
+                    <strong><i class="fa fa-check-circle me-1"></i> Chốt Trúng tuyển sau {{ $app->current_round_name }}</strong>
+                    <div class="small mt-1">
+                      Hệ thống sẽ đánh dấu Đạt tất cả các vòng phỏng vấn, gửi thông báo trên web và bắn <strong>Thư mời nhận việc (Offer Letter)</strong> thẳng vào Gmail <strong>{{ $app->user->email ?? '' }}</strong>.
+                    </div>
+                  </div>
+
+                  <div class="p-3 rounded-3 mb-3 border" style="background: #f8fafc;">
+                    <div class="fw-bold text-success mb-2.5"><i class="fa fa-briefcase me-1"></i> Thông tin nhận việc & Đãi ngộ chính thức</div>
+                    <div class="row g-3">
+                      <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Ngày & Giờ hẹn đi làm chính thức *</label>
+                        <input type="datetime-local" name="offer_start_date" class="form-control" required
+                          value="{{ !empty($app->offer_start_date) ? \Carbon\Carbon::parse($app->offer_start_date)->format('Y-m-d\TH:i') : '' }}">
+                      </div>
+                      <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Mức lương & Phụ cấp chính thức *</label>
+                        <input type="text" name="offer_salary" class="form-control" required
+                          value="{{ $app->offer_salary ?: ($app->job->salary ?? '') }}"
+                          placeholder="VD: 20.000.000 VNĐ/tháng (Gross) + Phụ cấp ăn trưa">
+                      </div>
+                      <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Thời gian thử việc</label>
+                        <input type="text" name="offer_probation" class="form-control"
+                          value="{{ $app->offer_probation ?: '2 tháng (hưởng 85% lương chính thức)' }}"
+                          placeholder="VD: 2 tháng (hưởng 85% lương)">
+                      </div>
+                      <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Người tiếp đón (HR / Onboarding)</label>
+                        <input type="text" name="offer_contact" class="form-control"
+                          value="{{ $app->offer_contact ?: ($app->interview_contact ?: (Auth::user()->fullname . (Auth::user()->mobile ? ' - ' . Auth::user()->mobile : ''))) }}">
+                      </div>
+                      <div class="col-12">
+                        <label class="form-label small fw-semibold">Địa điểm làm việc / Nơi đến nhận việc *</label>
+                        <input type="text" name="offer_location" class="form-control" required
+                          value="{{ $app->offer_location ?: ($app->job->location_detail ?? (Auth::user()->location_detail ?? '')) }}"
+                          placeholder="VD: Tầng 5, Tòa nhà FPT Cầu Giấy, Hà Nội">
+                      </div>
+                      <div class="col-12">
+                        <label class="form-label small fw-semibold">Hồ sơ cần mang theo & Lưu ý ngày đầu đi làm</label>
+                        <textarea name="offer_notes" rows="2" class="form-control"
+                          placeholder="VD: Mang theo CCCD bản sao công chứng, bằng tốt nghiệp, 02 ảnh 3x4, số tài khoản ngân hàng...">{{ $app->offer_notes ?: 'Vui lòng mang theo CCCD bản sao công chứng, bằng cấp liên quan, 02 ảnh 3x4 và laptop cá nhân (nếu có).' }}</textarea>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="mb-3">
+                    <label class="form-label fw-semibold">Nhận xét chung của Hội đồng tuyển dụng (Tùy chọn)</label>
+                    <textarea name="evaluation_notes" rows="2" class="form-control" placeholder="VD: Xuất sắc vượt qua các vòng phỏng vấn..."></textarea>
+                  </div>
+
+                  <div>
+                    <label class="form-label fw-semibold">Lời chúc mừng gửi kèm trong Email (Tùy chọn)</label>
+                    <textarea name="message" rows="2" class="form-control" placeholder="Chào mừng bạn gia nhập đội ngũ của chúng tôi!"></textarea>
+                  </div>
+                </div>
+                <div class="modal-footer">
+                  <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Hủy</button>
+                  <button type="submit" class="btn text-white fw-semibold px-4" style="background: #00b14f;">
+                    <i class="fa fa-paper-plane me-1"></i> Chốt Trúng tuyển & Gửi Offer qua Gmail
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      @endif
+
+      {{-- Modal 2: Cập nhật lịch hẹn / Chỉnh sửa vòng / Xem lịch sử các vòng --}}
       <div class="modal fade" id="ivEditModal{{ $app->id }}" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered modal-lg">
           <div class="modal-content" style="border-radius: 14px;">
             <div class="modal-header">
-              <h5 class="modal-title text-dark">Cập nhật Lịch hẹn & Kết quả: {{ $app->user->fullname ?? 'Ứng viên' }}</h5>
+              <h5 class="modal-title text-dark fs-6 fw-bold">Quản lý Phỏng vấn nhiều vòng: {{ $app->user->fullname ?? 'Ứng viên' }}</h5>
               <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <form action="{{ route('process.application', ['id' => $app->id]) }}" method="POST">
               @csrf
               <input type="hidden" name="id" value="{{ $app->id }}">
-              <div class="modal-body p-4">
+              <div class="modal-body p-4" style="font-size: 13.5px;">
+                {{-- Lịch sử các vòng phỏng vấn đã diễn ra --}}
+                @if ($appRounds->isNotEmpty())
+                  <div class="mb-3 p-3 rounded-3 border" style="background: #f8fafc;">
+                    <div class="fw-bold text-dark small mb-2"><i class="fa fa-history me-1 text-primary"></i> Lịch sử các vòng phỏng vấn ({{ $appRounds->count() }} vòng):</div>
+                    <div class="d-flex flex-column gap-2">
+                      @foreach ($appRounds as $rItem)
+                        @php
+                          $rBadgeBg = $rItem->result === 'passed' ? '#dcfce7' : ($rItem->result === 'failed' ? '#fee2e2' : '#e0f2fe');
+                          $rBadgeColor = $rItem->result === 'passed' ? '#15803d' : ($rItem->result === 'failed' ? '#b91c1c' : '#0369a1');
+                          $rLabel = $rItem->result === 'passed' ? 'Đã đỗ' : ($rItem->result === 'failed' ? 'Không đạt' : 'Đang hẹn lịch');
+                        @endphp
+                        <div class="p-2 rounded-2 bg-white border d-flex flex-wrap justify-content-between align-items-center gap-2">
+                          <div>
+                            <strong class="text-dark">{{ $rItem->round_name }}</strong>
+                            @if ($rItem->interview_date)
+                              <span class="text-muted small ms-1">({{ \Carbon\Carbon::parse($rItem->interview_date)->format('H:i d/m/Y') }})</span>
+                            @endif
+                            @if (!empty($rItem->evaluation_notes))
+                              <div class="text-muted small mt-0.5"><i class="fa fa-comment-o me-1"></i>{{ $rItem->evaluation_notes }}</div>
+                            @endif
+                          </div>
+                          <span class="badge rounded-pill" style="background: {{ $rBadgeBg }}; color: {{ $rBadgeColor }};">{{ $rLabel }}</span>
+                        </div>
+                      @endforeach
+                    </div>
+                  </div>
+                @endif
+
+                {{-- Nhật ký gửi Gmail (từ bảng email_logs) --}}
+                @php $appEmailLogs = $app->emailLogs ?? collect(); @endphp
+                @if ($appEmailLogs->isNotEmpty())
+                  <div class="mb-3 p-3 rounded-3 border" style="background: #f0fdf4; border-color: #bbf7d0 !important;">
+                    <div class="fw-bold text-success small mb-2">
+                      <i class="fa fa-envelope-o me-1"></i> Nhật ký đã gửi Gmail cho ứng viên ({{ $appEmailLogs->count() }} thư):
+                    </div>
+                    <div class="d-flex flex-column gap-1.5">
+                      @foreach ($appEmailLogs->take(5) as $eLog)
+                        <div class="p-2 rounded-2 bg-white border d-flex flex-wrap justify-content-between align-items-center gap-2" style="font-size: 12px;">
+                          <div>
+                            <div class="fw-semibold text-dark">{{ $eLog->subject }}</div>
+                            <div class="text-muted" style="font-size: 11px;">
+                              Tới: {{ $eLog->recipient_email }} · {{ optional($eLog->sent_at ?? $eLog->created_at)->format('H:i d/m/Y') }}
+                            </div>
+                          </div>
+                          @if ($eLog->status === 'sent')
+                            <span class="badge rounded-pill" style="background: #dcfce7; color: #15803d;">Đã gửi ✓</span>
+                          @else
+                            <span class="badge rounded-pill" style="background: #fee2e2; color: #b91c1c;" title="{{ $eLog->error_message }}">Lỗi gửi</span>
+                          @endif
+                        </div>
+                      @endforeach
+                    </div>
+                  </div>
+                @endif
+
                 <div class="mb-3">
-                  <label class="form-label">Trạng thái tuyển dụng</label>
+                  <label class="form-label fw-semibold">Trạng thái tuyển dụng</label>
                   <select class="form-select" name="approval_status" onchange="toggleIvScheduleBox({{ $app->id }}, this.value)">
-                    <option value="2" {{ $app->status == 2 ? 'selected' : '' }}>Mời phỏng vấn / Cập nhật lại lịch hẹn</option>
-                    <option value="3" {{ $app->status == 3 ? 'selected' : '' }}>Chúc mừng Đạt phỏng vấn (Trúng tuyển)</option>
+                    <option value="2" {{ $app->status == 2 ? 'selected' : '' }}>Mời phỏng vấn / Cập nhật lịch hẹn vòng</option>
+                    <option value="3" {{ $app->status == 3 ? 'selected' : '' }}>Chúc mừng Đạt phỏng vấn (Trúng tuyển chính thức)</option>
                     <option value="4" {{ $app->status == 4 ? 'selected' : '' }}>Chưa phù hợp / Từ chối</option>
                   </select>
                 </div>
@@ -316,43 +619,99 @@
                 <div id="ivScheduleFields{{ $app->id }}" class="p-3 rounded-3 mb-3 border"
                   style="background: #f8fafc; {{ $app->status != 2 ? 'display:none;' : '' }}">
                   <div class="row g-3">
+                    <div class="col-md-5">
+                      <label class="form-label small fw-semibold">Chọn vòng phỏng vấn</label>
+                      <select name="round_number" class="form-select" onchange="syncRoundName('ivEditRoundName{{ $app->id }}', this.value)">
+                        @foreach (\App\Models\Interview::roundPresets() as $rNum => $rTitle)
+                          <option value="{{ $rNum }}" {{ $app->current_round_number == $rNum ? 'selected' : '' }}>Vòng {{ $rNum }}</option>
+                        @endforeach
+                      </select>
+                    </div>
+                    <div class="col-md-7">
+                      <label class="form-label small fw-semibold">Tên vòng phỏng vấn</label>
+                      <input type="text" id="ivEditRoundName{{ $app->id }}" name="round_name" class="form-control"
+                        value="{{ $app->current_round_name }}">
+                    </div>
                     <div class="col-md-6">
-                      <label class="form-label">Ngày & Giờ phỏng vấn</label>
+                      <label class="form-label small fw-semibold">Ngày & Giờ phỏng vấn</label>
                       <input type="datetime-local" name="interview_date" class="form-control"
                         value="{{ !empty($app->interview_date) ? \Carbon\Carbon::parse($app->interview_date)->format('Y-m-d\TH:i') : '' }}">
                     </div>
                     <div class="col-md-6">
-                      <label class="form-label">Hình thức phỏng vấn</label>
+                      <label class="form-label small fw-semibold">Hình thức phỏng vấn</label>
                       <select name="interview_type" class="form-select">
                         <option value="online" {{ $app->interview_type === 'online' ? 'selected' : '' }}>Online (Google Meet / Zoom)</option>
                         <option value="offline" {{ $app->interview_type !== 'online' ? 'selected' : '' }}>Trực tiếp tại văn phòng</option>
                       </select>
                     </div>
                     <div class="col-md-6">
-                      <label class="form-label">Đường dẫn phòng họp hoặc Địa điểm</label>
+                      <label class="form-label small fw-semibold">Đường dẫn phòng họp hoặc Địa điểm</label>
                       <input type="text" name="interview_location" class="form-control"
                         value="{{ $app->interview_location }}" placeholder="https://meet.google.com/... hoặc địa chỉ">
                     </div>
                     <div class="col-md-6">
-                      <label class="form-label">Người liên hệ (HR)</label>
+                      <label class="form-label small fw-semibold">Người liên hệ (HR)</label>
                       <input type="text" name="interview_contact" class="form-control"
                         value="{{ $app->interview_contact ?? (Auth::user()->fullname . ' - ' . (Auth::user()->mobile ?? '')) }}">
                     </div>
                     <div class="col-12">
-                      <label class="form-label">Ghi chú dặn dò ứng viên</label>
+                      <label class="form-label small fw-semibold">Ghi chú dặn dò ứng viên</label>
                       <textarea name="interview_notes" rows="2" class="form-control">{{ $app->interview_notes }}</textarea>
                     </div>
                   </div>
                 </div>
 
+                <div id="ivOfferFields{{ $app->id }}" class="p-3 rounded-3 mb-3 border"
+                  style="background: #ecfdf5; border-color: #a7f3d0 !important; {{ $app->status != 3 ? 'display:none;' : '' }}">
+                  <div class="fw-bold text-success mb-2"><i class="fa fa-briefcase me-1"></i> Thông tin Thư mời nhận việc (Offer Letter)</div>
+                  <div class="row g-3">
+                    <div class="col-md-6">
+                      <label class="form-label small fw-semibold">Ngày & Giờ hẹn đi làm</label>
+                      <input type="datetime-local" name="offer_start_date" class="form-control"
+                        value="{{ !empty($app->offer_start_date) ? \Carbon\Carbon::parse($app->offer_start_date)->format('Y-m-d\TH:i') : '' }}">
+                    </div>
+                    <div class="col-md-6">
+                      <label class="form-label small fw-semibold">Mức lương chính thức</label>
+                      <input type="text" name="offer_salary" class="form-control"
+                        value="{{ $app->offer_salary ?: ($app->job->salary ?? '') }}" placeholder="VD: 20.000.000 VNĐ/tháng">
+                    </div>
+                    <div class="col-md-6">
+                      <label class="form-label small fw-semibold">Thời gian thử việc</label>
+                      <input type="text" name="offer_probation" class="form-control"
+                        value="{{ $app->offer_probation ?: '2 tháng (hưởng 85% lương)' }}">
+                    </div>
+                    <div class="col-md-6">
+                      <label class="form-label small fw-semibold">Người tiếp đón (HR)</label>
+                      <input type="text" name="offer_contact" class="form-control"
+                        value="{{ $app->offer_contact ?: ($app->interview_contact ?? (Auth::user()->fullname . ' - ' . (Auth::user()->mobile ?? ''))) }}">
+                    </div>
+                    <div class="col-12">
+                      <label class="form-label small fw-semibold">Địa điểm nhận việc / làm việc</label>
+                      <input type="text" name="offer_location" class="form-control"
+                        value="{{ $app->offer_location ?: ($app->job->location_detail ?? (Auth::user()->location_detail ?? '')) }}">
+                    </div>
+                    <div class="col-12">
+                      <label class="form-label small fw-semibold">Hồ sơ mang theo & Lưu ý ngày đầu đi làm</label>
+                      <textarea name="offer_notes" rows="2" class="form-control">{{ $app->offer_notes }}</textarea>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="mb-3">
+                  <label class="form-label fw-semibold">Nhận xét đánh giá hội đồng (Tùy chọn)</label>
+                  <textarea name="evaluation_notes" rows="2" class="form-control" placeholder="Ghi chú đánh giá năng lực sau phỏng vấn..."></textarea>
+                </div>
+
                 <div>
-                  <label class="form-label">Lời nhắn gửi tới ứng viên (Tùy chọn)</label>
-                  <textarea name="message" rows="2" class="form-control" placeholder="Để trống nếu muốn dùng thông báo mặc định của hệ thống..."></textarea>
+                  <label class="form-label fw-semibold">Lời nhắn gửi kèm thông báo & Email (Tùy chọn)</label>
+                  <textarea name="message" rows="2" class="form-control" placeholder="Hệ thống sẽ gửi đồng thời thông báo web và Email tới Gmail {{ $app->user->email ?? '' }}..."></textarea>
                 </div>
               </div>
               <div class="modal-footer">
                 <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Đóng</button>
-                <button type="submit" class="btn text-white" style="background: #00b14f;">Lưu & Thông báo cho ứng viên</button>
+                <button type="submit" class="btn text-white" style="background: #00b14f;">
+                  <i class="fa fa-paper-plane me-1"></i> Lưu & Gửi thông báo + Gmail
+                </button>
               </div>
             </form>
           </div>
@@ -374,9 +733,30 @@
 
 @section('customJs')
 <script>
+  const ROUND_PRESETS = @json(\App\Models\Interview::roundPresets());
+
   function toggleIvScheduleBox(id, val) {
     var el = document.getElementById('ivScheduleFields' + id);
     if (el) el.style.display = (val === '2') ? 'block' : 'none';
+    var offerEl = document.getElementById('ivOfferFields' + id);
+    if (offerEl) offerEl.style.display = (val === '3') ? 'block' : 'none';
   }
+
+  function syncRoundName(inputId, roundNum) {
+    var inp = document.getElementById(inputId);
+    if (inp && ROUND_PRESETS[roundNum]) {
+      inp.value = ROUND_PRESETS[roundNum];
+    }
+  }
+
+  document.querySelectorAll('.modal form').forEach(function (form) {
+    form.addEventListener('submit', function () {
+      var btn = form.querySelector('button[type="submit"]');
+      if (btn && !btn.disabled) {
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Đang lưu &amp; gửi Gmail...';
+      }
+    });
+  });
 </script>
 @endsection

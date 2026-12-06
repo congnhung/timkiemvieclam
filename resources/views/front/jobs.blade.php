@@ -261,6 +261,176 @@
         justify-content: center;
       }
     }
+
+    /* ===== HORIZONTAL SEARCH & FILTER BAR ===== */
+    .tw-ai-submit-btn {
+      font-size: 13.5px !important;
+      font-weight: 600 !important;
+    }
+    .tw-ai-submit-btn span,
+    .tw-horizontal-filter-card span {
+      font-size: inherit !important;
+    }
+    .tw-horizontal-filter-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 14px 18px;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+      margin-bottom: 18px;
+    }
+    .tw-filter-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid #f1f5f9;
+    }
+    .tw-filter-heading {
+      font-size: 14px !important;
+      font-weight: 700 !important;
+      color: #0f172a !important;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin: 0 !important;
+      padding: 0 !important;
+    }
+    .tw-filter-heading::after {
+      display: none !important;
+      content: none !important;
+    }
+    .tw-filter-btn-wrap .btn {
+      font-size: 13.5px !important;
+      font-weight: 600 !important;
+      padding: 0 20px !important;
+      gap: 7px !important;
+    }
+    .tw-filter-primary-row {
+      display: grid;
+      grid-template-columns: 2fr 1.3fr 1.3fr 1.2fr auto;
+      gap: 10px;
+      align-items: center;
+    }
+    @media (max-width: 991px) {
+      .tw-filter-primary-row {
+        grid-template-columns: 1fr 1fr;
+      }
+      .tw-filter-btn-wrap {
+        grid-column: 1 / -1;
+      }
+    }
+    @media (max-width: 576px) {
+      .tw-filter-primary-row {
+        grid-template-columns: 1fr;
+      }
+    }
+    .tw-input-with-icon {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .tw-input-with-icon .tw-input-icon {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: #00b14f;
+      font-size: 13px;
+      pointer-events: none;
+      z-index: 2;
+    }
+    .tw-input-with-icon .form-control,
+    .tw-input-with-icon .form-select {
+      padding-left: 34px !important;
+      height: 42px;
+      border-radius: 8px;
+      font-size: 13px;
+      border: 1px solid #cbd5e1;
+      background-color: #f8fafc;
+      color: #0f172a;
+      transition: all 0.2s ease;
+    }
+    .tw-input-with-icon .form-control:focus,
+    .tw-input-with-icon .form-select:focus {
+      background-color: #ffffff;
+      border-color: #00b14f;
+      box-shadow: 0 0 0 2px rgba(0, 177, 79, 0.15);
+    }
+    .tw-filter-advanced-row {
+      background: #f8fafc;
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin-top: 12px;
+      border: 1px dashed #cbd5e1;
+    }
+    .tw-filter-sublabel {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #475569;
+      margin-bottom: 4px;
+      display: block;
+    }
+    .tw-job-type-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 10px;
+      font-size: 11.5px;
+      border-radius: 16px;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      color: #334155;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      user-select: none;
+      margin-bottom: 2px;
+    }
+    .tw-job-type-pill:hover,
+    .tw-job-type-pill.active {
+      background: #ecfdf5;
+      border-color: #00b14f;
+      color: #00b14f;
+      font-weight: 600;
+    }
+    /* Dark mode styles */
+    html.dark .tw-horizontal-filter-card {
+      background: #1e293b;
+      border-color: #334155;
+    }
+    html.dark .tw-filter-header {
+      border-bottom-color: #334155;
+    }
+    html.dark .tw-filter-heading {
+      color: #f1f5f9;
+    }
+    html.dark .tw-input-with-icon .form-control,
+    html.dark .tw-input-with-icon .form-select {
+      background-color: #0f172a;
+      border-color: #334155;
+      color: #f1f5f9;
+    }
+    html.dark .tw-input-with-icon .tw-input-icon {
+      color: #10b981;
+    }
+    html.dark .tw-filter-advanced-row {
+      background: #0f172a;
+      border-color: #334155;
+    }
+    html.dark .tw-filter-sublabel {
+      color: #94a3b8;
+    }
+    html.dark .tw-job-type-pill {
+      background: #1e293b;
+      border-color: #334155;
+      color: #cbd5e1;
+    }
+    html.dark .tw-job-type-pill:hover,
+    html.dark .tw-job-type-pill.active {
+      background: #064e3b;
+      border-color: #059669;
+      color: #6ee7b7;
+    }
   </style>
 
   <section class="tw-section tw-section-alt" style="padding-top: var(--sp-6);">
@@ -331,6 +501,213 @@
         </div>
       </div>
 
+      @php
+        $salary = Request::get('salary_range', '');
+        $exp = Request::get('experience', '');
+        $level = Request::get('job_level', '');
+        $currentProv = Request::get('province', '');
+        $currentCareer = Request::get('career', '');
+        $hasAdvanced = !empty($exp) || !empty($level) || !empty($jobTypeArray);
+        $hasAnyFilter = !empty(Request::get('keyword')) || !empty($currentProv) || !empty($currentCareer) || !empty($salary) || !empty($exp) || !empty($level) || !empty($jobTypeArray);
+      @endphp
+
+      {{-- ===== THANH BỘ LỌC NGANG TÌM KIẾM ĐA TIÊU CHÍ (HORIZONTAL FILTER BAR) ===== --}}
+      <div class="tw-horizontal-filter-card">
+        <form action="{{ route('jobs') }}" method="GET" id="searchForm">
+          <input type="hidden" name="sort" id="form_sort" value="{{ Request::get('sort', '1') }}">
+
+          <div class="tw-filter-header">
+            <h2 class="tw-filter-heading">
+              <i class="fa fa-sliders text-success"></i>
+              <span>Bộ lọc tìm kiếm tiêu chuẩn</span>
+            </h2>
+            <div class="d-flex align-items-center gap-3">
+              <button type="button" id="toggleAdvancedFiltersBtn" class="btn btn-sm btn-link text-decoration-none text-muted p-0" style="font-size: 12.5px;">
+                <i class="fa fa-filter me-1 text-success"></i><span id="advBtnText">{{ $hasAdvanced ? 'Thu gọn bộ lọc nâng cao' : 'Thêm tiêu chí lọc (Kinh nghiệm, Cấp bậc...)' }}</span>
+                <i class="fa fa-chevron-{{ $hasAdvanced ? 'up' : 'down' }} ms-1" style="font-size: 10px;"></i>
+              </button>
+              @if ($hasAnyFilter)
+                <a href="{{ route('jobs') }}" class="small text-decoration-none text-danger fw-medium" style="font-size: 12px;">
+                  <i class="fa fa-refresh me-1"></i>Xóa lọc
+                </a>
+              @endif
+            </div>
+          </div>
+
+          <!-- Primary Filters Row -->
+          <div class="tw-filter-primary-row">
+            <!-- Keyword -->
+            <div class="tw-input-with-icon">
+              <i class="fa fa-search tw-input-icon"></i>
+              <input value="{{ Request::get('keyword') }}" type="text" name="keyword" id="keyword"
+                placeholder="Vị trí, kỹ năng, công ty..." class="form-control">
+            </div>
+
+            <!-- Province -->
+            <div class="tw-input-with-icon">
+              <i class="fa fa-map-marker tw-input-icon"></i>
+              <select class="form-select" id="province" name="province">
+                <option value="">Tất cả địa điểm</option>
+                @if(!empty($provinces))
+                  @foreach ($provinces as $p)
+                    <option value="{{ $p['full_name'] }}" {{ ($currentProv == $p['full_name'] || $currentProv == $p['name'] || $currentProv == $p['id']) ? 'selected' : '' }}>
+                      {{ $p['full_name'] }}
+                    </option>
+                  @endforeach
+                @endif
+              </select>
+            </div>
+
+            <!-- Career -->
+            <div class="tw-input-with-icon">
+              <i class="fa fa-briefcase tw-input-icon"></i>
+              <select name="career" id="career" class="form-select">
+                <option value="">Tất cả ngành nghề</option>
+                @if ($careers->isNotEmpty())
+                  @foreach ($careers as $career)
+                    <option {{ $currentCareer == $career->id ? 'selected' : '' }} value="{{ $career->id }}">
+                      {{ $career->name }}
+                    </option>
+                  @endforeach
+                @endif
+              </select>
+            </div>
+
+            <!-- Salary Range -->
+            <div class="tw-input-with-icon">
+              <i class="fa fa-money tw-input-icon"></i>
+              <select name="salary_range" id="salary_range" class="form-select">
+                <option value="" {{ $salary == '' ? 'selected' : '' }}>Tất cả mức lương</option>
+                <option value="under_10" {{ $salary == 'under_10' ? 'selected' : '' }}>Dưới 10 triệu</option>
+                <option value="10_15" {{ $salary == '10_15' ? 'selected' : '' }}>10 - 15 triệu</option>
+                <option value="15_20" {{ $salary == '15_20' ? 'selected' : '' }}>15 - 20 triệu</option>
+                <option value="20_25" {{ $salary == '20_25' ? 'selected' : '' }}>20 - 25 triệu</option>
+                <option value="above_25" {{ $salary == 'above_25' ? 'selected' : '' }}>Trên 25 triệu</option>
+                <option value="negotiable" {{ $salary == 'negotiable' ? 'selected' : '' }}>Thỏa thuận</option>
+              </select>
+            </div>
+
+            <!-- Submit button -->
+            <div class="tw-filter-btn-wrap">
+              <button type="submit" class="btn btn-success fw-bold w-100 d-flex align-items-center justify-content-center gap-1.5" style="background: #00b14f; border-color: #00b14f; height: 42px; border-radius: 8px;">
+                <i class="fa fa-search"></i>
+                <span>Tìm kiếm</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Advanced Filters Row (Expandable) -->
+          <div id="advancedFiltersCollapse" class="tw-filter-advanced-row" style="{{ $hasAdvanced ? '' : 'display: none;' }}">
+            <div class="row g-3 align-items-center">
+              <!-- Experience -->
+              <div class="col-lg-3 col-md-6">
+                <label class="tw-filter-sublabel" for="experience"><i class="fa fa-graduation-cap me-1 text-muted"></i>Kinh nghiệm:</label>
+                <select name="experience" id="experience" class="form-select form-select-sm">
+                  <option value="" {{ $exp == '' ? 'selected' : '' }}>Tất cả kinh nghiệm</option>
+                  <option value="none" {{ $exp == 'none' ? 'selected' : '' }}>Chưa có kinh nghiệm</option>
+                  <option value="under_1" {{ $exp == 'under_1' ? 'selected' : '' }}>Dưới 1 năm</option>
+                  <option value="1" {{ $exp == '1' ? 'selected' : '' }}>1 năm</option>
+                  <option value="2" {{ $exp == '2' ? 'selected' : '' }}>2 năm</option>
+                  <option value="3" {{ $exp == '3' ? 'selected' : '' }}>3 năm</option>
+                  <option value="4" {{ $exp == '4' ? 'selected' : '' }}>4 năm</option>
+                  <option value="5" {{ $exp == '5' ? 'selected' : '' }}>5 năm</option>
+                  <option value="5_plus" {{ $exp == '5_plus' || $exp == '10_plus' ? 'selected' : '' }}>Trên 5 năm</option>
+                </select>
+              </div>
+
+              <!-- Job Level -->
+              <div class="col-lg-3 col-md-6">
+                <label class="tw-filter-sublabel" for="job_level"><i class="fa fa-user-circle me-1 text-muted"></i>Cấp bậc:</label>
+                <select name="job_level" id="job_level" class="form-select form-select-sm">
+                  <option value="" {{ $level == '' ? 'selected' : '' }}>Tất cả cấp bậc</option>
+                  <option value="Thực tập" {{ $level == 'Thực tập' ? 'selected' : '' }}>Thực tập sinh</option>
+                  <option value="Nhân viên" {{ $level == 'Nhân viên' ? 'selected' : '' }}>Nhân viên / Chuyên viên</option>
+                  <option value="Trưởng nhóm" {{ $level == 'Trưởng nhóm' ? 'selected' : '' }}>Trưởng nhóm / Leader</option>
+                  <option value="Trưởng phòng" {{ $level == 'Trưởng phòng' ? 'selected' : '' }}>Trưởng / Phó phòng</option>
+                  <option value="Giám đốc" {{ $level == 'Giám đốc' ? 'selected' : '' }}>Giám đốc / Quản lý</option>
+                </select>
+              </div>
+
+              <!-- Job Types -->
+              <div class="col-lg-6 col-12">
+                <label class="tw-filter-sublabel"><i class="fa fa-clock-o me-1 text-muted"></i>Hình thức làm việc:</label>
+                <div class="d-flex flex-wrap gap-2">
+                  @if ($jobTypes->isNotEmpty())
+                    @foreach ($jobTypes as $jobType)
+                      @php $checked = in_array($jobType->id, $jobTypeArray); @endphp
+                      <label class="tw-job-type-pill {{ $checked ? 'active' : '' }}">
+                        <input type="checkbox" name="job_type[]" value="{{ $jobType->id }}" {{ $checked ? 'checked' : '' }} style="display:none;">
+                        <span>{{ $jobType->name }}</span>
+                      </label>
+                    @endforeach
+                  @endif
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </form>
+      </div>
+
+      {{-- Active Filter Tags --}}
+      @if ($hasAnyFilter)
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-3 px-1">
+          <span class="text-muted small fw-medium" style="font-size: 12px;"><i class="fa fa-filter text-success me-1"></i>Đang áp dụng lọc:</span>
+          @if (Request::get('keyword'))
+            <span class="badge bg-white text-dark border d-flex align-items-center gap-1.5 py-1 px-2.5 rounded-pill shadow-sm" style="font-size: 12px;">
+              Từ khóa: <strong>{{ Request::get('keyword') }}</strong>
+              <a href="javascript:void(0);" onclick="$('#keyword').val(''); $('#searchForm').submit();" class="text-danger ms-1 text-decoration-none fw-bold">✕</a>
+            </span>
+          @endif
+          @if ($currentProv)
+            <span class="badge bg-white text-dark border d-flex align-items-center gap-1.5 py-1 px-2.5 rounded-pill shadow-sm" style="font-size: 12px;">
+              Địa điểm: <strong>{{ $currentProv }}</strong>
+              <a href="javascript:void(0);" onclick="$('#province').val(''); $('#searchForm').submit();" class="text-danger ms-1 text-decoration-none fw-bold">✕</a>
+            </span>
+          @endif
+          @if ($currentCareer)
+            @php $matchedCareer = $careers->firstWhere('id', $currentCareer); @endphp
+            @if ($matchedCareer)
+              <span class="badge bg-white text-dark border d-flex align-items-center gap-1.5 py-1 px-2.5 rounded-pill shadow-sm" style="font-size: 12px;">
+                Ngành nghề: <strong>{{ $matchedCareer->name }}</strong>
+                <a href="javascript:void(0);" onclick="$('#career').val(''); $('#searchForm').submit();" class="text-danger ms-1 text-decoration-none fw-bold">✕</a>
+              </span>
+            @endif
+          @endif
+          @if ($salary)
+            @php
+              $salLabels = [
+                'under_10' => 'Dưới 10 triệu',
+                '10_15' => '10 - 15 triệu',
+                '15_20' => '15 - 20 triệu',
+                '20_25' => '20 - 25 triệu',
+                'above_25' => 'Trên 25 triệu',
+                'negotiable' => 'Thỏa thuận',
+              ];
+            @endphp
+            <span class="badge bg-white text-dark border d-flex align-items-center gap-1.5 py-1 px-2.5 rounded-pill shadow-sm" style="font-size: 12px;">
+              Lương: <strong>{{ $salLabels[$salary] ?? $salary }}</strong>
+              <a href="javascript:void(0);" onclick="$('#salary_range').val(''); $('#searchForm').submit();" class="text-danger ms-1 text-decoration-none fw-bold">✕</a>
+            </span>
+          @endif
+          @if ($exp)
+            <span class="badge bg-white text-dark border d-flex align-items-center gap-1.5 py-1 px-2.5 rounded-pill shadow-sm" style="font-size: 12px;">
+              Kinh nghiệm: <strong>{{ $exp }}</strong>
+              <a href="javascript:void(0);" onclick="$('#experience').val(''); $('#searchForm').submit();" class="text-danger ms-1 text-decoration-none fw-bold">✕</a>
+            </span>
+          @endif
+          @if ($level)
+            <span class="badge bg-white text-dark border d-flex align-items-center gap-1.5 py-1 px-2.5 rounded-pill shadow-sm" style="font-size: 12px;">
+              Cấp bậc: <strong>{{ $level }}</strong>
+              <a href="javascript:void(0);" onclick="$('#job_level').val(''); $('#searchForm').submit();" class="text-danger ms-1 text-decoration-none fw-bold">✕</a>
+            </span>
+          @endif
+          <a href="{{ route('jobs') }}" class="small text-danger fw-semibold text-decoration-none ms-2" style="font-size: 11.5px;">
+            <i class="fa fa-times-circle me-1"></i>Xóa tất cả
+          </a>
+        </div>
+      @endif
+
       @if (!empty($isRecommendedMode))
         <div class="alert d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3"
           style="background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 12px; color: #065f46; padding: 12px 16px;">
@@ -356,23 +733,52 @@
         </div>
       @endif
 
+      @if (!empty($multiCareerNames))
+        <div class="alert d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3"
+          style="background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 12px; color: #065f46; padding: 12px 16px;">
+          <div style="font-size: 13.5px;">
+            <i class="fa fa-compass me-1.5"></i>
+            <strong>Việc làm phù hợp{{ !empty($mbtiFilter) ? ' nhóm tính cách ' . $mbtiFilter : '' }}:</strong>
+            Đang lọc theo {{ count($multiCareerNames) }} ngành nghề do AI gợi ý:
+            <strong>{{ implode(', ', $multiCareerNames) }}</strong>
+          </div>
+          <a href="{{ route('jobs') }}" class="btn btn-sm btn-outline-success" style="font-size: 12px;">Xem tất cả việc làm</a>
+        </div>
+      @endif
+
+      @if (!empty($isNoCvMode))
+        <div class="alert d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3"
+          style="background: #ecfeff; border: 1px solid #a5f3fc; border-radius: 12px; color: #155e75; padding: 12px 16px;">
+          <div style="font-size: 13.5px;">
+            <i class="fa fa-bolt me-1.5"></i>
+            <strong>Việc làm không cần CV (Ứng tuyển nhanh):</strong>
+            Chỉ cần điền Họ tên, Số điện thoại và kinh nghiệm ngắn gọn trong 30 giây — không bắt buộc file CV.
+          </div>
+          <a href="{{ route('jobs') }}" class="btn btn-sm btn-outline-info" style="font-size: 12px; color: #0e7490; border-color: #0891b2;">Xem tất cả việc làm</a>
+        </div>
+      @endif
+
       <!-- Results Count & Sort bar -->
       <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 pb-3 border-bottom">
         <div>
           <h1 class="h4 fw-bold mb-1" style="color: var(--c-text);">
-            {{ !empty($isRecommendedMode) ? 'Việc làm dành riêng cho bạn' : (Request::boolean('urgent') ? 'Việc làm đang tuyển gấp' : 'Tìm việc làm phù hợp') }}
+            {{ !empty($isNoCvMode) ? 'Việc làm không cần CV (Ứng tuyển nhanh)' : (!empty($isRecommendedMode) ? 'Việc làm dành riêng cho bạn' : (Request::boolean('urgent') ? 'Việc làm đang tuyển gấp' : 'Tìm việc làm phù hợp')) }}
           </h1>
           <div class="d-flex flex-wrap align-items-center gap-2 mt-1">
             <span class="text-muted small me-2">
               Tìm thấy <strong style="color: var(--c-brand);">{{ $jobsCount }}</strong> việc làm đang mở tuyển
             </span>
             <a href="{{ route('jobs') }}" class="badge rounded-pill text-decoration-none px-2.5 py-1"
-              style="font-size: 11.5px; {{ (!Request::boolean('urgent') && empty($isRecommendedMode)) ? 'background:#00b14f;color:#fff;' : 'background:#f1f5f9;color:#475569;' }}">
+              style="font-size: 11.5px; {{ (!Request::boolean('urgent') && empty($isRecommendedMode) && empty($isNoCvMode)) ? 'background:#00b14f;color:#fff;' : 'background:#f1f5f9;color:#475569;' }}">
               Tất cả
             </a>
             <a href="{{ route('jobs', ['urgent' => 1]) }}" class="badge rounded-pill text-decoration-none px-2.5 py-1"
               style="font-size: 11.5px; {{ Request::boolean('urgent') ? 'background:#ef4444;color:#fff;' : 'background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;' }}">
               <i class="fa fa-bolt me-1"></i>Tuyển gấp
+            </a>
+            <a href="{{ route('jobs', ['no_cv' => 1]) }}" class="badge rounded-pill text-decoration-none px-2.5 py-1"
+              style="font-size: 11.5px; {{ !empty($isNoCvMode) ? 'background:#0891b2;color:#fff;' : 'background:#ecfeff;color:#0e7490;border:1px solid #a5f3fc;' }}">
+              <i class="fa fa-paper-plane me-1"></i>Không cần CV
             </a>
             <a href="{{ route('jobs', ['recommended' => 1]) }}" class="badge rounded-pill text-decoration-none px-2.5 py-1"
               style="font-size: 11.5px; {{ !empty($isRecommendedMode) ? 'background:#0284c7;color:#fff;' : 'background:#f0f9ff;color:#0369a1;border:1px solid #bae6fd;' }}">
@@ -390,151 +796,8 @@
       </div>
 
       <div class="row g-4">
-        <!-- FILTER SIDEBAR -->
-        <div class="col-lg-3 col-md-4">
-          <div class="tw-filter-card sticky-top" style="top: 76px; z-index: 10;">
-            <div class="d-flex justify-content-between align-items-center pb-3 mb-3 border-bottom">
-              <h5 class="tw-filter-title">Bộ lọc tìm kiếm</h5>
-              <a href="{{ route('jobs') }}" class="small text-decoration-none text-muted fw-medium" style="font-size: var(--text-xs);">
-                Xóa tất cả
-              </a>
-            </div>
-
-            <form action="{{ route('jobs') }}" method="GET" id="searchForm">
-              <input type="hidden" name="sort" id="form_sort" value="{{ Request::get('sort', '1') }}">
-
-              <!-- Từ khóa -->
-              <div class="tw-filter-group">
-                <label class="tw-filter-label" for="keyword">Từ khóa</label>
-                <input value="{{ Request::get('keyword') }}" type="text" name="keyword" id="keyword"
-                  placeholder="Vị trí, kỹ năng..." class="form-control form-control-sm" style="border-color: var(--c-border);">
-              </div>
-
-              <!-- Tỉnh / Thành phố -->
-              <div class="tw-filter-group">
-                <label class="tw-filter-label" for="province">Tỉnh / Thành phố</label>
-                <select class="form-select form-select-sm" id="province" name="province" style="border-color: var(--c-border);">
-                  <option value="">Tất cả địa điểm</option>
-                  @if(!empty($provinces))
-                    @php $currentProv = Request::get('province'); @endphp
-                    @foreach ($provinces as $p)
-                      <option value="{{ $p['full_name'] }}" {{ ($currentProv == $p['full_name'] || $currentProv == $p['name'] || $currentProv == $p['id']) ? 'selected' : '' }}>
-                        {{ $p['full_name'] }}
-                      </option>
-                    @endforeach
-                  @endif
-                </select>
-              </div>
-
-              <!-- Ngành nghề -->
-              <div class="tw-filter-group">
-                <label class="tw-filter-label" for="career">Ngành nghề</label>
-                <select name="career" id="career" class="form-select form-select-sm" style="border-color: var(--c-border);">
-                  <option value="">Tất cả ngành nghề</option>
-                  @if ($careers->isNotEmpty())
-                    @foreach ($careers as $career)
-                      <option {{ Request::get('career') == $career->id ? 'selected' : '' }} value="{{ $career->id }}">
-                        {{ $career->name }}
-                      </option>
-                    @endforeach
-                  @endif
-                </select>
-              </div>
-
-              <!-- Mức lương -->
-              <div class="tw-filter-group">
-                <label class="tw-filter-label">Mức lương</label>
-                @php $salary = Request::get('salary_range', ''); @endphp
-                <div class="tw-radio-chips">
-                  <div class="tw-radio-chip">
-                    <input type="radio" name="salary_range" id="sal_all" value="" {{ $salary == '' ? 'checked' : '' }}>
-                    <label for="sal_all">Tất cả mức lương</label>
-                  </div>
-                  <div class="tw-radio-chip">
-                    <input type="radio" name="salary_range" id="sal_u10" value="under_10" {{ $salary == 'under_10' ? 'checked' : '' }}>
-                    <label for="sal_u10">Dưới 10 triệu</label>
-                  </div>
-                  <div class="tw-radio-chip">
-                    <input type="radio" name="salary_range" id="sal_1015" value="10_15" {{ $salary == '10_15' ? 'checked' : '' }}>
-                    <label for="sal_1015">10 - 15 triệu</label>
-                  </div>
-                  <div class="tw-radio-chip">
-                    <input type="radio" name="salary_range" id="sal_1520" value="15_20" {{ $salary == '15_20' ? 'checked' : '' }}>
-                    <label for="sal_1520">15 - 20 triệu</label>
-                  </div>
-                  <div class="tw-radio-chip">
-                    <input type="radio" name="salary_range" id="sal_2025" value="20_25" {{ $salary == '20_25' ? 'checked' : '' }}>
-                    <label for="sal_2025">20 - 25 triệu</label>
-                  </div>
-                  <div class="tw-radio-chip">
-                    <input type="radio" name="salary_range" id="sal_a25" value="above_25" {{ $salary == 'above_25' ? 'checked' : '' }}>
-                    <label for="sal_a25">Trên 25 triệu</label>
-                  </div>
-                  <div class="tw-radio-chip">
-                    <input type="radio" name="salary_range" id="sal_neg" value="negotiable" {{ $salary == 'negotiable' ? 'checked' : '' }}>
-                    <label for="sal_neg">Thỏa thuận</label>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Kinh nghiệm làm việc -->
-              <div class="tw-filter-group">
-                <label class="tw-filter-label" for="experience">Kinh nghiệm</label>
-                @php $exp = Request::get('experience', ''); @endphp
-                <select name="experience" id="experience" class="form-select form-select-sm" style="border-color: var(--c-border);">
-                  <option value="" {{ $exp == '' ? 'selected' : '' }}>Tất cả kinh nghiệm</option>
-                  <option value="none" {{ $exp == 'none' ? 'selected' : '' }}>Chưa có kinh nghiệm</option>
-                  <option value="under_1" {{ $exp == 'under_1' ? 'selected' : '' }}>Dưới 1 năm</option>
-                  <option value="1" {{ $exp == '1' ? 'selected' : '' }}>1 năm</option>
-                  <option value="2" {{ $exp == '2' ? 'selected' : '' }}>2 năm</option>
-                  <option value="3" {{ $exp == '3' ? 'selected' : '' }}>3 năm</option>
-                  <option value="4" {{ $exp == '4' ? 'selected' : '' }}>4 năm</option>
-                  <option value="5" {{ $exp == '5' ? 'selected' : '' }}>5 năm</option>
-                  <option value="5_plus" {{ $exp == '5_plus' || $exp == '10_plus' ? 'selected' : '' }}>Trên 5 năm</option>
-                </select>
-              </div>
-
-              <!-- Cấp bậc -->
-              <div class="tw-filter-group">
-                <label class="tw-filter-label" for="job_level">Cấp bậc</label>
-                @php $level = Request::get('job_level', ''); @endphp
-                <select name="job_level" id="job_level" class="form-select form-select-sm" style="border-color: var(--c-border);">
-                  <option value="" {{ $level == '' ? 'selected' : '' }}>Tất cả cấp bậc</option>
-                  <option value="Thực tập" {{ $level == 'Thực tập' ? 'selected' : '' }}>Thực tập sinh</option>
-                  <option value="Nhân viên" {{ $level == 'Nhân viên' ? 'selected' : '' }}>Nhân viên / Chuyên viên</option>
-                  <option value="Trưởng nhóm" {{ $level == 'Trưởng nhóm' ? 'selected' : '' }}>Trưởng nhóm / Leader</option>
-                  <option value="Trưởng phòng" {{ $level == 'Trưởng phòng' ? 'selected' : '' }}>Trưởng / Phó phòng</option>
-                  <option value="Giám đốc" {{ $level == 'Giám đốc' ? 'selected' : '' }}>Giám đốc / Quản lý</option>
-                </select>
-              </div>
-
-              <!-- Hình thức làm việc -->
-              <div class="tw-filter-group">
-                <label class="tw-filter-label">Hình thức</label>
-                @if ($jobTypes->isNotEmpty())
-                  @foreach ($jobTypes as $jobType)
-                    <div class="form-check small mb-1">
-                      <input {{ in_array($jobType->id, $jobTypeArray) ? 'checked' : '' }} class="form-check-input"
-                        name="job_type[]" type="checkbox" value="{{ $jobType->id }}" id="job-type-{{ $jobType->id }}">
-                      <label class="form-check-label text-muted" for="job-type-{{ $jobType->id }}">
-                        {{ $jobType->name }}
-                      </label>
-                    </div>
-                  @endforeach
-                @endif
-              </div>
-
-              <div class="pt-2">
-                <button type="submit" class="tw-btn tw-btn-primary w-100 justify-content-center text-center">
-                  Áp dụng bộ lọc
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-
-        <!-- JOB LISTINGS -->
-        <div class="col-lg-9 col-md-8">
+        <!-- JOB LISTINGS FULL WIDTH -->
+        <div class="col-12">
           @if ($jobs->isNotEmpty())
             <div class="row g-3">
               @foreach ($jobs as $job)
@@ -547,7 +810,7 @@
                       ? route('JobDetail_employer', $job->id)
                       : route('jobDetail', $job->id);
                 @endphp
-                <div class="col-xl-6 col-12 d-flex">
+                <div class="col-lg-6 col-12 d-flex">
                   <div class="tw-job-card w-100">
                     <div class="tw-job-card-top">
                       <a href="{{ $jobUrl }}">
@@ -572,20 +835,33 @@
                     </div>
 
                     <div class="tw-job-meta">
-                      @if (!empty($job->isFeatured))
-                        <span class="tw-job-badge" style="background: #fffbeb; color: #b45309; border: 1px solid #fde68a; font-weight: 700;">
-                          <i class="fa fa-star text-warning me-1"></i>HOT VIP
-                        </span>
-                      @endif
                       @php
-                        $isUrgentCard = !empty($job->expiration_date)
-                          && \Carbon\Carbon::parse($job->expiration_date)->endOfDay()->isFuture()
-                          && \Carbon\Carbon::now()->diffInDays(\Carbon\Carbon::parse($job->expiration_date), false) <= 7;
+                        $daysLeftCard = !empty($job->expiration_date)
+                          ? \Carbon\Carbon::today()->diffInDays(\Carbon\Carbon::parse($job->expiration_date)->startOfDay(), false)
+                          : null;
+                        $isExpiredCard = ($daysLeftCard !== null && $daysLeftCard < 0);
+                        $isUrgentCard = ($daysLeftCard !== null && $daysLeftCard >= 0 && $daysLeftCard <= 7);
                       @endphp
-                      @if ($isUrgentCard)
-                        <span class="tw-job-badge" style="background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; font-weight: 600;">
-                          <i class="fa fa-bolt me-1"></i>Tuyển gấp
+                      @if ($isExpiredCard)
+                        <span class="tw-job-badge" style="background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; font-weight: 700;">
+                          <i class="fa fa-ban me-1"></i>Đã hết hạn
                         </span>
+                      @else
+                        @if (!empty($job->isFeatured))
+                          <span class="tw-job-badge" style="background: #fffbeb; color: #b45309; border: 1px solid #fde68a; font-weight: 700;">
+                            <i class="fa fa-star text-warning me-1"></i>HOT VIP
+                          </span>
+                        @endif
+                        @if ($isUrgentCard)
+                          <span class="tw-job-badge" style="background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; font-weight: 600;">
+                            <i class="fa fa-bolt me-1"></i>Tuyển gấp
+                          </span>
+                        @endif
+                        @if (!empty($job->allow_no_cv))
+                          <span class="tw-job-badge" style="background: #ecfeff; color: #0e7490; border: 1px solid #a5f3fc; font-weight: 600;">
+                            <i class="fa fa-paper-plane me-1"></i>Không cần CV
+                          </span>
+                        @endif
                       @endif
                       <span class="tw-job-badge tw-badge-salary">
                         {{ !empty($job->salary) ? $job->salary : 'Thỏa thuận' }}
@@ -600,7 +876,7 @@
 
                       @if (!empty($job->experience))
                         <span class="tw-job-badge tw-badge-loc">
-                          {{ is_numeric($job->experience) ? $job->experience . ' năm KN' : $job->experience }}
+                          {{ $job->experience_label }}
                         </span>
                       @endif
 
@@ -622,16 +898,13 @@
 
                     <div class="tw-job-footer d-flex justify-content-between align-items-center pt-2 border-top mt-auto">
                       <span class="small text-muted" style="font-size: var(--text-xs);">
-                        @if ($job->expiration_date)
-                          @php
-                            $daysLeft = \Carbon\Carbon::now()->diffInDays(\Carbon\Carbon::parse($job->expiration_date), false);
-                          @endphp
-                          @if ($daysLeft > 0)
-                            Còn {{ $daysLeft }} ngày
-                          @elseif ($daysLeft == 0)
-                            <span class="text-danger">Hết hạn hôm nay</span>
+                        @if ($daysLeftCard !== null)
+                          @if ($daysLeftCard > 0)
+                            Còn {{ $daysLeftCard }} ngày
+                          @elseif ($daysLeftCard === 0)
+                            <span class="text-danger fw-semibold">Hết hạn hôm nay</span>
                           @else
-                            Đã hết hạn
+                            <span class="text-danger fw-semibold"><i class="fa fa-ban me-1"></i>Đã hết hạn</span>
                           @endif
                         @else
                           Đăng {{ \Carbon\Carbon::parse($job->created_at)->diffForHumans() }}
@@ -682,7 +955,7 @@
       var career = $("#career").val();
       var experience = $("#experience").val();
       var jobLevel = $("#job_level").val();
-      var salaryRange = $("input[name='salary_range']:checked").val();
+      var salaryRange = $("#salary_range").val() || $("input[name='salary_range']:checked").val() || "";
       var sort = $("#sort").val();
 
       var checkedJobTypes = $("input:checkbox[name='job_type[]']:checked, input:checkbox[name='job_type']:checked").map(function() {
@@ -720,6 +993,24 @@
     $("#sort").change(function() {
       $("#form_sort").val($(this).val());
       $("#searchForm").submit();
+    });
+
+    $("#toggleAdvancedFiltersBtn").on('click', function() {
+      var collapse = $("#advancedFiltersCollapse");
+      collapse.slideToggle(200, function() {
+        var isVisible = collapse.is(':visible');
+        $("#advBtnText").text(isVisible ? 'Thu gọn bộ lọc nâng cao' : 'Thêm tiêu chí lọc (Kinh nghiệm, Cấp bậc...)');
+        $("#toggleAdvancedFiltersBtn").find('i.fa-chevron-up, i.fa-chevron-down')
+          .toggleClass('fa-chevron-up fa-chevron-down');
+      });
+    });
+
+    $(".tw-job-type-pill").on('click', function() {
+      var self = $(this);
+      setTimeout(function() {
+        var isChecked = self.find('input[type="checkbox"]').is(':checked');
+        self.toggleClass('active', isChecked);
+      }, 20);
     });
 
     function toggleSaveJob(jobId, element) {
@@ -895,6 +1186,7 @@
         $("#province").val(currentAiFilterParams.province);
       }
       if (currentAiFilterParams.salary_range) {
+        $("#salary_range").val(currentAiFilterParams.salary_range);
         $("input[name='salary_range'][value='" + currentAiFilterParams.salary_range + "']").prop('checked', true);
       }
 

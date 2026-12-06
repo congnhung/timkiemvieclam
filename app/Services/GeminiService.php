@@ -10,13 +10,22 @@ class GeminiService
 {
     protected string $apiKey;
     protected string $model;
+    protected string $fallbackModel;
     protected string $baseUrl;
+    protected string $openRouterKey;
+    protected string $openRouterModel;
+    protected string $openRouterFallback;
 
     public function __construct()
     {
-        $this->apiKey = config('services.gemini.api_key') ?: env('GEMINI_API_KEY', '');
-        $this->model = config('services.gemini.model') ?: env('GEMINI_MODEL', 'gemini-3.5-flash');
+        $this->apiKey = (string) (config('services.gemini.api_key') ?: env('GEMINI_API_KEY', ''));
+        $this->model = (string) (config('services.gemini.model') ?: env('GEMINI_MODEL', 'gemini-flash-lite-latest'));
+        $this->fallbackModel = (string) (config('services.gemini.fallback_model') ?: env('GEMINI_FALLBACK_MODEL', 'gemini-3.5-flash-lite'));
         $this->baseUrl = "https://generativelanguage.googleapis.com/v1beta/models/{$this->model}:generateContent";
+
+        $this->openRouterKey = trim((string) (config('services.openrouter.api_key') ?: env('OPENROUTER_API_KEY', '')));
+        $this->openRouterModel = (string) (config('services.openrouter.model') ?: env('OPENROUTER_MODEL', 'google/gemini-4-hydrogen'));
+        $this->openRouterFallback = (string) (config('services.openrouter.fallback_model') ?: env('OPENROUTER_FALLBACK_MODEL', 'google/gemini-3.8-flash'));
     }
 
     /**
@@ -24,15 +33,96 @@ class GeminiService
      */
     public function isConfigured(): bool
     {
-        return !empty($this->apiKey);
+        return !empty($this->openRouterKey) || !empty($this->apiKey);
     }
 
     /**
-     * Gửi yêu cầu sinh nội dung văn bản tới Google Gemini
+     * Gọi OpenRouter API (tương thích OpenAI Chat Completions) với các model Google Gemini trả phí/quota cao
      */
-    public function generateText(string $prompt, array $history = [], ?string $systemInstruction = null): ?string
+    protected function generateViaOpenRouter(string $prompt, array $history = [], ?string $systemInstruction = null, float $timeout = 12.0, bool $jsonMode = false): ?string
+    {
+        if (empty($this->openRouterKey)) {
+            return null;
+        }
+
+        $messages = [];
+        if (!empty($systemInstruction)) {
+            $messages[] = ['role' => 'system', 'content' => $systemInstruction];
+        }
+
+        foreach (array_slice($history, -6) as $turn) {
+            if (isset($turn['role']) && isset($turn['text'])) {
+                $role = ($turn['role'] === 'user') ? 'user' : 'assistant';
+                $messages[] = ['role' => $role, 'content' => (string) $turn['text']];
+            }
+        }
+
+        $messages[] = ['role' => 'user', 'content' => $prompt];
+
+        $modelsToTry = array_values(array_unique(array_filter([
+            $this->openRouterModel,
+            $this->openRouterFallback,
+            'google/gemini-4-hydrogen',
+            'google/gemini-3.8-flash',
+        ])));
+
+        foreach ($modelsToTry as $idx => $modelName) {
+            try {
+                $payload = [
+                    'model' => $modelName,
+                    'messages' => $messages,
+                    'temperature' => $jsonMode ? 0.4 : 0.7,
+                    'max_tokens' => $jsonMode ? 4096 : 2048,
+                    'reasoning' => ['effort' => 'minimal'],
+                ];
+                if ($jsonMode) {
+                    $payload['response_format'] = ['type' => 'json_object'];
+                }
+
+                $callTimeout = $jsonMode
+                    ? (($idx === 0) ? 28.0 : 20.0)
+                    : (($idx === 0) ? min(20.0, max(12.0, $timeout)) : 12.0);
+                $response = Http::timeout($callTimeout)
+                    ->withHeaders([
+                        'Authorization' => 'Bearer ' . $this->openRouterKey,
+                        'HTTP-Referer' => config('app.url', 'http://127.0.0.1:8000'),
+                        'X-Title' => 'Recruitment Portal AI',
+                    ])
+                    ->post('https://openrouter.ai/api/v1/chat/completions', $payload);
+
+                if ($response->successful()) {
+                    $content = $response->json('choices.0.message.content');
+                    if (is_string($content) && trim($content) !== '') {
+                        return trim($content);
+                    }
+                } else {
+                    Log::warning("OpenRouter API Error ({$modelName}): " . $response->status() . ' - ' . substr($response->body(), 0, 200));
+                }
+            } catch (\Exception $ex) {
+                Log::warning("OpenRouter Exception ({$modelName}): " . $ex->getMessage());
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Gửi yêu cầu sinh nội dung văn bản (ưu tiên OpenRouter nếu đã gắn key, tự động dự phòng qua Google Gemini trực tiếp)
+     */
+    public function generateText(string $prompt, array $history = [], ?string $systemInstruction = null, float $timeout = 8.0, bool $jsonMode = false): ?string
     {
         if (!$this->isConfigured()) {
+            return null;
+        }
+
+        if (!empty($this->openRouterKey)) {
+            $openRouterResult = $this->generateViaOpenRouter($prompt, $history, $systemInstruction, $timeout, $jsonMode);
+            if ($openRouterResult !== null) {
+                return $openRouterResult;
+            }
+        }
+
+        if (empty($this->apiKey)) {
             return null;
         }
 
@@ -56,12 +146,17 @@ class GeminiService
                 'parts' => [['text' => $prompt]]
             ];
 
+            $generationConfig = [
+                'temperature' => $jsonMode ? 0.4 : 0.7,
+                'maxOutputTokens' => $jsonMode ? 4096 : 2048,
+            ];
+            if ($jsonMode) {
+                $generationConfig['responseMimeType'] = 'application/json';
+            }
+
             $payload = [
                 'contents' => $contents,
-                'generationConfig' => [
-                    'temperature' => 0.85,
-                    'maxOutputTokens' => 800,
-                ]
+                'generationConfig' => $generationConfig,
             ];
 
             if (!empty($systemInstruction)) {
@@ -70,24 +165,41 @@ class GeminiService
                 ];
             }
 
-            $url = "{$this->baseUrl}?key={$this->apiKey}";
+            $modelsToTry = array_values(array_unique(array_filter([
+                $this->model,
+                $this->fallbackModel,
+                'gemini-flash-lite-latest',
+                'gemini-3.5-flash-lite',
+                'gemini-3.8-flash',
+                'gemini-3-flash-preview',
+            ])));
 
-            $response = Http::timeout(8)->post($url, $payload);
+            foreach ($modelsToTry as $idx => $modelName) {
+                try {
+                    $url = "https://generativelanguage.googleapis.com/v1beta/models/{$modelName}:generateContent";
+                    $callTimeout = ($idx === 0) ? min(15.0, max(8.0, $timeout)) : 10.0;
+                    $response = Http::timeout($callTimeout)
+                        ->withHeaders(['x-goog-api-key' => $this->apiKey])
+                        ->post($url, $payload);
 
-            if ($response->successful()) {
-                $data = $response->json();
-                $parts = $data['candidates'][0]['content']['parts'] ?? [];
-                $textParts = [];
-                foreach ($parts as $part) {
-                    if (isset($part['text'])) {
-                        $textParts[] = $part['text'];
+                    if ($response->successful()) {
+                        $data = $response->json();
+                        $parts = $data['candidates'][0]['content']['parts'] ?? [];
+                        $textParts = [];
+                        foreach ($parts as $part) {
+                            if (isset($part['text']) && empty($part['thought'])) {
+                                $textParts[] = $part['text'];
+                            }
+                        }
+                        if (!empty($textParts)) {
+                            return implode("\n", $textParts);
+                        }
+                    } else {
+                        Log::warning("Gemini API Error ({$modelName}): " . $response->status());
                     }
+                } catch (\Exception $innerEx) {
+                    Log::warning("Gemini Exception ({$modelName}): " . $innerEx->getMessage());
                 }
-                if (!empty($textParts)) {
-                    return implode("\n", $textParts);
-                }
-            } else {
-                Log::warning('Gemini API Error: ' . $response->body());
             }
         } catch (\Exception $e) {
             Log::error('Gemini Service Exception: ' . $e->getMessage());
@@ -97,55 +209,83 @@ class GeminiService
     }
 
     /**
-     * Trợ lý Chat Nghề Nghiệp TopWork (gắn sẵn dữ liệu việc làm thực tế)
+     * Trợ lý AI Đa năng (tự phân tích & trả lời mọi câu hỏi bằng Google Gemini, tự động gắn việc làm thật khi người dùng hỏi tìm việc)
      */
-    public function chatCareer(string $message, array $history = []): ?string
+    public function chatCareer(string $message, array $history = [], $preloadedJobs = null, ?array $structuredInfo = null): ?string
     {
-        // Tìm các việc làm phù hợp nhất với câu hỏi của người dùng để nạp vào ngữ cảnh AI
-        $lower = mb_strtolower($message, 'UTF-8');
-        $jobsQuery = Job::where('status', 1);
+        if (!empty($preloadedJobs) && (is_array($preloadedJobs) || $preloadedJobs instanceof \Illuminate\Support\Collection)) {
+            $relevantJobs = $preloadedJobs;
+        } else {
+            // Tìm các việc làm liên quan trong CSDL để làm ngữ cảnh tham khảo (nếu người dùng cần)
+            $lower = mb_strtolower($message, 'UTF-8');
+            $jobsQuery = Job::where('status', 1);
 
-        $stopwords = ['tìm việc làm', 'tìm việc', 'việc làm', 'tuyển dụng', 'tìm cho mình', 'tìm giúp', 'có việc', 'nào không', 'ở đâu', 'cho tôi', 'vị trí', 'ở', 'tại', 'lương'];
-        $clean = $lower;
-        foreach ($stopwords as $sw) {
-            $clean = str_replace($sw, ' ', $clean);
-        }
-        $words = array_filter(array_map('trim', explode(' ', $clean)));
+            $stopwords = ['tìm việc làm', 'tìm việc', 'việc làm', 'tuyển dụng', 'tìm cho mình', 'tìm giúp', 'có việc', 'nào không', 'ở đâu', 'cho tôi', 'vị trí', 'ở', 'tại', 'lương'];
+            $clean = $lower;
+            foreach ($stopwords as $sw) {
+                $clean = str_replace($sw, ' ', $clean);
+            }
+            $clean = trim(preg_replace('/[^\p{L}\p{N}\s]+/u', ' ', $clean));
 
-        if (!empty($words)) {
-            $jobsQuery->where(function ($q) use ($words) {
-                foreach ($words as $w) {
-                    if (mb_strlen($w) >= 2) {
-                        $q->orWhere('title', 'like', '%' . $w . '%')
-                          ->orWhere('keywords', 'like', '%' . $w . '%')
-                          ->orWhere('province', 'like', '%' . $w . '%');
-                    }
-                }
-            });
-        }
+            if (!empty($clean) && mb_strlen($clean) >= 2) {
+                $jobsQuery->where(function ($q) use ($clean) {
+                    $q->where('title', 'like', '%' . $clean . '%')
+                      ->orWhere('keywords', 'like', '%' . $clean . '%')
+                      ->orWhereHas('career', function ($cq) use ($clean) {
+                          $cq->where('name', 'like', '%' . $clean . '%');
+                      });
+                });
+            }
 
-        $relevantJobs = $jobsQuery->orderBy('isFeatured', 'desc')->take(6)->get(['id', 'title', 'company_name', 'salary', 'province']);
+            $relevantJobs = $jobsQuery->orderBy('isFeatured', 'desc')->take(6)->get(['id', 'title', 'company_name', 'salary', 'province']);
 
-        // Nếu không có việc khớp từ khóa, lấy 6 việc mới nhất
-        if ($relevantJobs->isEmpty()) {
-            $relevantJobs = Job::where('status', 1)->orderBy('isFeatured', 'desc')->take(6)->get(['id', 'title', 'company_name', 'salary', 'province']);
+            if ($relevantJobs->isEmpty()) {
+                $relevantJobs = Job::where('status', 1)->orderBy('isFeatured', 'desc')->take(6)->get(['id', 'title', 'company_name', 'salary', 'province']);
+            }
         }
 
         $jobsContext = "";
         foreach ($relevantJobs as $j) {
-            $jobsContext .= "- {$j->title} tại {$j->company_name} (Lương: {$j->salary}, Khu vực: {$j->province}). Link chi tiết: /jobs/detail/{$j->id}\n";
+            $salary = !empty($j->salary) ? $j->salary : ($j['salary'] ?? 'Thỏa thuận');
+            $province = !empty($j->province) ? $j->province : ($j['province'] ?? 'Toàn quốc');
+            $title = !empty($j->title) ? $j->title : ($j['title'] ?? '');
+            $company = !empty($j->company_name) ? $j->company_name : ($j['company_name'] ?? '');
+            $id = !empty($j->id) ? $j->id : ($j['id'] ?? '');
+            $jobsContext .= "- {$title} tại {$company} (Lương: {$salary}, Khu vực: {$province}). Link: /jobs/detail/{$id}\n";
         }
 
-        $systemPrompt = "Bạn là Trợ lý AI Tìm việc thông minh của nền tảng tuyển dụng TopWork (Việt Nam).\n"
-            . "Nhiệm vụ: Tư vấn tìm việc làm, định hướng nghề nghiệp và gợi ý cơ hội việc làm thực tế trên TopWork.\n"
-            . "Quy tắc trả lời:\n"
-            . "1. Trả lời thân thiện, lịch sự, súc tích và hoàn toàn bằng tiếng Việt tự nhiên.\n"
-            . "2. TUYỆT ĐỐI KHÔNG dùng các từ viết tắt kỹ thuật hoặc thuật ngữ khó hiểu như 'công thức XYZ', 'XYZ', 'placeholder'. Nếu tư vấn viết CV, hãy khuyên ứng viên nêu rõ kỹ năng thực tế, phần mềm đã dùng, và các thành tích/số liệu cụ thể.\n"
-            . "3. Dựa vào danh sách việc làm đang mở dưới đây để gợi ý việc làm phù hợp cho người dùng. Kèm link dạng [Xem chi tiết](/jobs/detail/{id}).\n"
-            . "4. Nếu trong danh sách chưa có vị trí đúng 100% người dùng tìm, hãy khéo léo thông báo và gợi ý các vị trí liên quan gần nhất trong danh sách, hoặc gợi ý từ khóa tìm kiếm phù hợp hơn.\n\n"
-            . "Danh sách việc làm đang mở trên hệ thống:\n" . $jobsContext;
+        $userRoleNote = '';
+        if (\Illuminate\Support\Facades\Auth::check()) {
+            $u = \Illuminate\Support\Facades\Auth::user();
+            if ($u->role === 'employer') {
+                $userRoleNote = "Người dùng hiện tại đang đăng nhập với vai trò: Nhà tuyển dụng ({$u->fullname}).";
+            } elseif ($u->role === 'admin') {
+                $userRoleNote = "Người dùng hiện tại đang đăng nhập với vai trò: Quản trị viên.";
+            } else {
+                $cv = \App\Models\Resume::bestForUser((int) $u->id, true);
+                $cvHint = $cv ? " | CV: " . ($cv->candidate_title ?: $cv->title) : "";
+                $userRoleNote = "Người dùng hiện tại đang đăng nhập với vai trò: Ứng viên ({$u->fullname}{$cvHint}).";
+            }
+        } else {
+            $userRoleNote = "Người dùng hiện tại là khách truy cập (chưa đăng nhập).";
+        }
 
-        return $this->generateText($message, $history, $systemPrompt);
+        $isJobSearchIntent = !empty($structuredInfo['is_job_search']);
+        $fallbackNote = "";
+        if ($isJobSearchIntent && !empty($structuredInfo['is_fallback']) && !empty($structuredInfo['fallback_reason'])) {
+            $fallbackNote = "\nLưu ý tìm việc: Hệ thống hiện chưa có tin khớp chính xác 100% với tiêu chí ({$structuredInfo['fallback_reason']}). Nếu người dùng đang tìm việc, hãy nói rõ điều này trước rồi mới gợi ý vài vị trí gần nhất bên dưới.\n";
+        }
+
+        $systemPrompt = "Bạn là Trợ lý AI thông minh, tự nhiên và hữu ích (chạy trên Google Gemini) tích hợp trong hệ thống tuyển dụng việc làm trực tuyến.\n"
+            . "{$userRoleNote}\n\n"
+            . "Nguyên tắc trả lời:\n"
+            . "1. TỰ PHÂN TÍCH VÀ TRẢ LỜI MỌI CÂU HỎI của người dùng một cách thông minh, thực tế, rõ ràng bằng tiếng Việt tự nhiên (từ tìm việc làm, viết/sửa CV, ôn phỏng vấn, đàm phán lương, viết JD tuyển dụng, tư vấn hướng nghiệp, kiến thức chuyên môn/kỹ thuật, tính toán, giải đáp thắc mắc chung, cho đến hướng dẫn sử dụng các công cụ trên web như Tạo CV online, Trắc nghiệm MBTI, Tính lương Gross-Net, Tính BHTN/BHXH).\n"
+            . "2. KHÔNG ÉP buộc mọi câu trả lời phải nhắc đến danh sách việc làm. CHỈ dùng danh sách việc làm tham khảo bên dưới (kèm link [Xem chi tiết](/jobs/detail/{id})) KHI người dùng thực sự hỏi tìm việc, gợi ý việc làm hoặc hỏi công việc nào đang tuyển.\n"
+            . "3. Nếu người dùng hỏi câu hỏi tư vấn, kiến thức, soạn nội dung, viết CV/JD hay trò chuyện bình thường: hãy tập trung trả lời thẳng trọng tâm, sâu sắc và tự nhiên như một chuyên gia AI thực thụ — tuyệt đối không nói lan man hay xin lỗi về việc không tìm thấy việc làm.\n"
+            . "4. Trình bày gọn gàng, dễ đọc trong khung chat nhỏ (dùng gạch đầu dòng ngắn khi cần, không dùng thuật ngữ khó hiểu hoặc placeholder trống).{$fallbackNote}\n\n"
+            . "Dữ liệu việc làm đang mở trên hệ thống (chỉ dùng khi người dùng cần tìm/xem việc làm):\n" . $jobsContext;
+
+        return $this->generateText($message, $history, $systemPrompt, 14.0);
     }
 
     /**
@@ -188,7 +328,7 @@ class GeminiService
                 . "  \"keywords\": \"danh sách 5-7 từ khóa kỹ năng quan trọng nhất, cách nhau bằng dấu phẩy\"\n"
                 . "}";
 
-            $rawText = $this->generateText($prompt, [], "Bạn là hệ thống AI tạo JD chuẩn ATS, chỉ xuất mã JSON hợp lệ.");
+            $rawText = $this->generateText($prompt, [], "Bạn là hệ thống AI tạo JD chuẩn ATS, chỉ xuất mã JSON hợp lệ.", 14.0, true);
 
             if (!empty($rawText)) {
                 $cleaned = preg_replace('/^```(?:json)?\s*|\s*```$/m', '', trim($rawText));
@@ -350,9 +490,10 @@ class GeminiService
     {
         // 1. Trích xuất thông tin Job
         $jobTitle = $job->title ?? '';
+        $jobKeywords = $job->keywords ?? '';
         $jobQualifications = strip_tags($job->qualifications ?? '');
         $jobDescription = strip_tags($job->description ?? '');
-        $jobExperience = $job->experience ?? '0';
+        $jobExperience = $job->experience_label ?? ($job->experience ?? 'Không yêu cầu');
         $jobLevel = $job->job_level ?? '';
         $careerName = ($job->career && isset($job->career->name)) ? $job->career->name : '';
 
@@ -402,35 +543,41 @@ class GeminiService
         // 3. Nếu bật useExternalApi và đã cấu hình Gemini AI
         if ($useExternalApi && $this->isConfigured()) {
             try {
-                $prompt = "Bạn là chuyên gia Tuyển dụng Nhân sự (Senior Tech Recruiter / HR Tech AI) của TopWork. "
-                    . "Hãy phân tích độ phù hợp giữa Hồ sơ Ứng viên (CV) và Yêu cầu công việc (JD) dưới đây:\n\n"
+                $prompt = "Bạn là chuyên gia Tuyển dụng Nhân sự cấp cao (Senior Tech Recruiter / HR AI). "
+                    . "Hãy phân tích thực chất độ phù hợp giữa Hồ sơ Ứng viên (CV) và Yêu cầu công việc (JD) dưới đây:\n\n"
                     . "=== THÔNG TIN TIN TUYỂN DỤNG (JD) ===\n"
                     . "- Vị trí: {$jobTitle}\n"
                     . "- Ngành nghề: {$careerName} | Cấp bậc: {$jobLevel}\n"
-                    . "- Kinh nghiệm yêu cầu: {$jobExperience} năm\n"
-                    . "- Yêu cầu ứng viên: {$jobQualifications}\n"
-                    . "- Mô tả công việc: {$jobDescription}\n\n"
+                    . "- Kinh nghiệm yêu cầu: {$jobExperience}\n"
+                    . "- Từ khóa kỹ năng ưu tiên: {$jobKeywords}\n"
+                    . "- Yêu cầu ứng viên: " . mb_substr($jobQualifications, 0, 1200) . "\n"
+                    . "- Mô tả công việc: " . mb_substr($jobDescription, 0, 1200) . "\n\n"
                     . "=== THÔNG TIN ỨNG VIÊN (CV) ===\n"
-                    . "- Chức danh: {$candTitle}\n"
-                    . "- Mục tiêu: {$candObjective}\n"
-                    . "- Kỹ năng: {$skillsStr}\n"
-                    . "- Kinh nghiệm: {$candExperience}\n"
+                    . "- Chức danh ứng tuyển: {$candTitle}\n"
+                    . "- Mục tiêu nghề nghiệp: " . mb_substr($candObjective, 0, 600) . "\n"
+                    . "- Kỹ năng chuyên môn: {$skillsStr}\n"
+                    . "- Kinh nghiệm & Dự án: " . mb_substr($candExperience, 0, 1200) . "\n"
                     . "- Học vấn: {$candEducation}\n\n"
-                    . "YÊU CẦU: Trả về duy nhất 1 JSON object hợp lệ (không kèm Markdown code block hay text thừa), theo định dạng sau:\n"
+                    . "YÊU CẦU: Chấm điểm khách quan (nếu lệch ngành cho <55, khớp tốt cho 75-96). Trả về duy nhất 1 JSON object hợp lệ bằng tiếng Việt theo đúng cấu trúc:\n"
                     . "{\n"
-                    . "  \"score\": (số nguyên từ 30 đến 98 đại diện cho % phù hợp),\n"
-                    . "  \"match_level\": (\"Rất phù hợp\" nếu >=80, \"Phù hợp\" nếu 65-79, \"Tương đối phù hợp\" nếu 50-64, \"Cần hoàn thiện\" nếu <50),\n"
-                    . "  \"strengths\": [\"điểm mạnh 1\", \"điểm mạnh 2\", \"điểm mạnh 3\"],\n"
-                    . "  \"missing_skills\": [\"kỹ năng còn thiếu hoặc cần bổ sung 1\", \"kỹ năng 2\"],\n"
-                    . "  \"summary\": \"Nhận xét ngắn gọn 1-2 câu về cơ hội ứng tuyển của ứng viên này.\"\n"
+                    . "  \"score\": 85,\n"
+                    . "  \"match_level\": \"Rất phù hợp\",\n"
+                    . "  \"strengths\": [\"điểm mạnh cụ thể 1\", \"điểm mạnh cụ thể 2\", \"điểm mạnh cụ thể 3\"],\n"
+                    . "  \"missing_skills\": [\"điểm cần bổ sung hoặc hỏi thêm khi phỏng vấn 1\", \"điểm 2\"],\n"
+                    . "  \"summary\": \"Nhận xét ngắn gọn 1-2 câu về mức độ phù hợp của ứng viên với vị trí này.\"\n"
                     . "}";
 
-                $rawResponse = $this->generateText($prompt);
+                $rawResponse = $this->generateText($prompt, [], "Bạn là hệ thống AI chấm điểm độ tương thích CV và JD chuẩn ATS, chỉ xuất JSON hợp lệ.", 14.0, true);
                 if (!empty($rawResponse)) {
-                    $cleanJson = preg_replace('/```(?:json)?\s*(.*?)\s*```/s', '$1', trim($rawResponse));
+                    $cleanJson = preg_replace('/^```(?:json)?\s*|\s*```$/m', '', trim($rawResponse));
                     $data = json_decode($cleanJson, true);
                     if (is_array($data) && isset($data['score'])) {
-                        $data['source'] = 'ai';
+                        $scoreNum = max(30, min(98, (int) $data['score']));
+                        $data['score'] = $scoreNum;
+                        if (empty($data['match_level'])) {
+                            $data['match_level'] = $scoreNum >= 80 ? 'Rất phù hợp' : ($scoreNum >= 65 ? 'Phù hợp' : ($scoreNum >= 50 ? 'Tương đối phù hợp' : 'Cần hoàn thiện'));
+                        }
+                        $data['source'] = 'gemini';
                         return $data;
                     }
                 }
@@ -599,7 +746,7 @@ class GeminiService
                 . "  \"rewritten_objective\": \"1 đoạn Mục tiêu nghề nghiệp 2-3 câu cực kỳ chuyên nghiệp, sắc sảo để ứng viên bấm áp dụng ngay.\"\n"
                 . "}";
 
-            $raw = $this->generateText($prompt);
+            $raw = $this->generateText($prompt, [], "Bạn là chuyên gia chấm điểm CV chuẩn ATS, chỉ xuất mã JSON hợp lệ.", 14.0, true);
             if ($raw) {
                 $clean = preg_replace('/^```json\s*|\s*```$/m', '', trim($raw));
                 $decoded = json_decode($clean, true);
@@ -724,6 +871,117 @@ class GeminiService
             'improvements' => array_slice($improvements, 0, 5),
             'rewritten_objective' => $rewritten,
             'ai_source' => 'smart_ats',
+        ];
+    }
+
+    /**
+     * AI Viết nội dung CV hoàn chỉnh theo vị trí ứng tuyển & thông tin ứng viên (100% Google Gemini AI thật)
+     */
+    public function generateCvContent(array $input): ?array
+    {
+        if (!$this->isConfigured()) {
+            return null;
+        }
+
+        $position = trim((string) ($input['target_position'] ?? ''));
+        $level = trim((string) ($input['experience_level'] ?? 'Mới ra trường (0 - 1 năm)'));
+        $notes = trim((string) ($input['background_notes'] ?? ''));
+        $lang = (($input['lang'] ?? 'vi') === 'en') ? 'en' : 'vi';
+        $fullname = trim((string) ($input['fullname'] ?? ''));
+
+        $langInstruction = $lang === 'en'
+            ? 'Viết TOÀN BỘ nội dung CV bằng tiếng Anh chuyên nghiệp (English CV).'
+            : 'Viết TOÀN BỘ nội dung CV bằng tiếng Việt chuyên nghiệp, tự nhiên, đúng thuật ngữ chuyên ngành tại Việt Nam.';
+
+        $prompt = "Bạn là Chuyên gia tư vấn nghề nghiệp & viết CV chuẩn ATS hàng đầu.\n"
+            . "{$langInstruction}\n\n"
+            . "Thông tin ứng viên cung cấp:\n"
+            . "- Vị trí ứng tuyển mục tiêu: {$position}\n"
+            . "- Mức kinh nghiệm: {$level}\n"
+            . ($fullname !== '' ? "- Họ tên ứng viên: {$fullname}\n" : "")
+            . ($notes !== '' ? "- Thông tin/kỹ năng/học vấn/dự án thực tế ứng viên chia sẻ: {$notes}\n" : "- Ứng viên chưa ghi chú thêm, hãy tạo bộ nội dung mẫu sát thực tế nhất theo đúng chuyên ngành '{$position}' để ứng viên tự chỉnh sửa lại.\n")
+            . "\nYÊU CẦU QUAN TRỌNG:\n"
+            . "1. Bám sát 100% vị trí '{$position}' và tận dụng tối đa thông tin ứng viên chia sẻ (nếu có).\n"
+            . "2. Phần mô tả kinh nghiệm & dự án viết theo gạch đầu dòng ngắn gọn (dùng ký tự '-' ở đầu mỗi dòng, cách nhau bằng \\n), có động từ hành động và con số định lượng KPI hợp lý.\n"
+            . "3. Trả về DUY NHẤT 1 đối tượng JSON hợp lệ (không bọc markdown ```) theo đúng cấu trúc:\n"
+            . "{\n"
+            . "  \"candidate_title\": \"Chức danh chuyên nghiệp ngắn gọn (VD: Lập trình viên PHP Laravel)\",\n"
+            . "  \"objective\": \"1 đoạn Mục tiêu nghề nghiệp 2-3 câu súc tích, thể hiện thế mạnh và giá trị đóng góp\",\n"
+            . "  \"experiences\": [\n"
+            . "    {\"position\": \"...\", \"company\": \"...\", \"period\": \"MM/YYYY - MM/YYYY hoặc Hiện tại\", \"description\": \"- Dòng 1...\\n- Dòng 2...\\n- Dòng 3...\"}\n"
+            . "  ],\n"
+            . "  \"educations\": [\n"
+            . "    {\"school\": \"...\", \"major\": \"...\", \"period\": \"YYYY - YYYY\", \"description\": \"GPA / Thành tích nổi bật\"}\n"
+            . "  ],\n"
+            . "  \"projects\": [\n"
+            . "    {\"name\": \"...\", \"role\": \"Vai trò & Công nghệ/Công cụ\", \"period\": \"YYYY\", \"description\": \"Mô tả ngắn gọn chức năng chính và kết quả đạt được\"}\n"
+            . "  ],\n"
+            . "  \"skills\": [\n"
+            . "    {\"name\": \"Tên kỹ năng chuyên môn hoặc kỹ năng mềm\", \"level\": 85}\n"
+            . "  ],\n"
+            . "  \"languages\": [\n"
+            . "    {\"name\": \"Tiếng Anh\", \"level\": \"Đọc hiểu tài liệu / Giao tiếp khá\"}\n"
+            . "  ],\n"
+            . "  \"certifications\": [\n"
+            . "    {\"name\": \"Tên chứng chỉ / giải thưởng phù hợp ngành\", \"org\": \"Đơn vị cấp\", \"year\": \"2025\"}\n"
+            . "  ]\n"
+            . "}\n"
+            . "Số lượng đề xuất: 2 experiences (nếu thực tập sinh thì 1-2 kinh nghiệm thực tập/cộng tác), 1 education, 2 projects, 6 skills (level từ 65 đến 95), 1-2 languages, 1-2 certifications.";
+
+        $raw = $this->generateText(
+            $prompt,
+            [],
+            "Bạn là chuyên gia viết CV chuẩn ATS. Chỉ trả về duy nhất JSON hợp lệ đúng schema, không giải thích thêm.",
+            24.0,
+            true
+        );
+
+        if (!$raw) {
+            return null;
+        }
+
+        $clean = preg_replace('/^```json\s*|\s*```$/m', '', trim($raw));
+        $decoded = json_decode($clean, true);
+        if (!is_array($decoded) || empty($decoded['objective'])) {
+            return null;
+        }
+
+        $normalizeList = function ($items, array $fields, int $max) {
+            if (!is_array($items)) return [];
+            $out = [];
+            foreach (array_slice($items, 0, $max) as $item) {
+                if (!is_array($item)) continue;
+                $row = [];
+                foreach ($fields as $f) {
+                    $row[$f] = is_scalar($item[$f] ?? null) ? trim((string) $item[$f]) : '';
+                }
+                $out[] = $row;
+            }
+            return $out;
+        };
+
+        $skills = [];
+        if (is_array($decoded['skills'] ?? null)) {
+            foreach (array_slice($decoded['skills'], 0, 8) as $sk) {
+                if (!is_array($sk) || empty($sk['name'])) continue;
+                $lvl = (int) ($sk['level'] ?? 80);
+                $skills[] = [
+                    'name' => trim((string) $sk['name']),
+                    'level' => max(40, min(100, (int) (round($lvl / 5) * 5))),
+                ];
+            }
+        }
+
+        return [
+            'candidate_title' => trim((string) ($decoded['candidate_title'] ?? $position)),
+            'objective' => trim((string) ($decoded['objective'] ?? '')),
+            'experiences' => $normalizeList($decoded['experiences'] ?? [], ['position', 'company', 'period', 'description'], 3),
+            'educations' => $normalizeList($decoded['educations'] ?? [], ['school', 'major', 'period', 'description'], 2),
+            'projects' => $normalizeList($decoded['projects'] ?? [], ['name', 'role', 'period', 'description'], 3),
+            'skills' => $skills,
+            'languages' => $normalizeList($decoded['languages'] ?? [], ['name', 'level'], 2),
+            'certifications' => $normalizeList($decoded['certifications'] ?? [], ['name', 'org', 'year'], 3),
+            'ai_source' => 'gemini',
         ];
     }
 }

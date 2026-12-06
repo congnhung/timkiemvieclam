@@ -38,8 +38,20 @@
           </div>
 
           <div class="col-md-6 tw-form-group">
+            <label for="department">Phòng ban / Bộ phận tuyển dụng</label>
+            <input type="text" list="deptPresetListEdit" placeholder="Chọn nhanh hoặc nhập (VD: Khối Công nghệ & IT, Phòng Kinh doanh...)"
+              id="department" name="department" class="tw-input" value="{{ $job->department }}">
+            <datalist id="deptPresetListEdit">
+              @foreach (\App\Models\Job::departmentPresets() as $deptPreset)
+                <option value="{{ $deptPreset }}">
+              @endforeach
+            </datalist>
+            <small class="text-muted" style="font-size: 11.5px;">Phân nhóm CV theo đúng bộ phận trên trang quản lý ứng viên.</small>
+          </div>
+
+          <div class="col-md-6 tw-form-group">
             <label for="jobType">Hình thức làm việc <span class="text-danger">*</span></label>
-            <select name="jobType" id="jobType" class="tw-input">
+            <select name="jobType" id="jobType" class="form-select tw-input">
               <option value="">Chọn hình thức làm việc</option>
               @if ($jobtypes->isNotEmpty())
                 @foreach ($jobtypes as $jobtype)
@@ -49,27 +61,27 @@
                 @endforeach
               @endif
             </select>
-            <p class="invalid-feedback d-block small mt-1 text-danger"></p>
+            <p class="invalid-feedback d-block small mt-1 mb-0 text-danger"></p>
           </div>
 
-          <div class="col-md-4 tw-form-group">
-            <label for="vacancy">Số lượng tuyển <span class="text-danger">*</span></label>
+          <div class="col-md-6 tw-form-group">
+            <label for="vacancy">Số lượng cần tuyển <span class="text-danger">*</span></label>
             <input type="number" min="1" placeholder="Số lượng" id="vacancy" name="vacancy"
               class="tw-input" value="{{ $job->vacancy }}">
-            <p class="invalid-feedback d-block small mt-1 text-danger"></p>
+            <p class="invalid-feedback d-block small mt-1 mb-0 text-danger"></p>
           </div>
 
-          <div class="col-md-4 tw-form-group">
-            <label for="salary">Mức lương</label>
-            <input type="text" placeholder="Mức lương" id="salary" name="salary" class="tw-input"
+          <div class="col-md-6 tw-form-group">
+            <label for="salary">Mức thu nhập dự kiến</label>
+            <input type="text" placeholder="VD: 15 - 20 triệu" id="salary" name="salary" class="tw-input"
               value="{{ $job->salary }}">
           </div>
 
-          <div class="col-md-4 tw-form-group">
-            <label for="level">Vị trí / Cấp bậc <span class="text-danger">*</span></label>
-            <input type="text" placeholder="Cấp bậc" id="level" name="level" class="tw-input"
+          <div class="col-md-6 tw-form-group">
+            <label for="level">Cấp bậc <span class="text-danger">*</span></label>
+            <input type="text" placeholder="VD: Nhân viên, Leader, Manager" id="level" name="level" class="tw-input"
               value="{{ $job->job_level }}">
-            <p class="invalid-feedback d-block small mt-1 text-danger"></p>
+            <p class="invalid-feedback d-block small mt-1 mb-0 text-danger"></p>
           </div>
         </div>
 
@@ -130,7 +142,9 @@
         <div class="tw-form-group mb-3">
           <label for="experience">Kinh nghiệm tối thiểu</label>
           <select name="experience" id="experience" class="tw-input">
-            <option value="1" {{ $job->experience == 1 ? 'selected' : '' }}>1 năm</option>
+            <option value="none" {{ in_array(mb_strtolower(trim((string) $job->experience), 'UTF-8'), ['', '0', 'none', 'không yêu cầu', 'không yêu cầu kinh nghiệm']) ? 'selected' : '' }}>Không yêu cầu kinh nghiệm</option>
+            <option value="under_1" {{ in_array(mb_strtolower(trim((string) $job->experience), 'UTF-8'), ['under_1', 'dưới 1 năm']) ? 'selected' : '' }}>Dưới 1 năm</option>
+            <option value="1" {{ (string) $job->experience === '1' || mb_strtolower(trim((string) $job->experience), 'UTF-8') === '1 năm' ? 'selected' : '' }}>1 năm</option>
             <option value="2" {{ $job->experience == 2 ? 'selected' : '' }}>2 năm</option>
             <option value="3" {{ $job->experience == 3 ? 'selected' : '' }}>3 năm</option>
             <option value="4" {{ $job->experience == 4 ? 'selected' : '' }}>4 năm</option>
@@ -155,6 +169,38 @@
           <label for="keywords">Từ khóa kỹ năng (Tags)</label>
           <input type="text" id="keywords" name="keywords" class="tw-input"
             placeholder="Ví dụ: PHP, Java,..." value="{{ str_replace(['[', ']', '"'], '', $job->keywords) }}">
+        </div>
+
+        <div class="p-3 rounded-3 mb-3" style="background: #ecfeff; border: 1px solid #a5f3fc;">
+          <div class="form-check form-switch mb-0">
+            <input class="form-check-input" type="checkbox" role="switch" id="allow_no_cv" name="allow_no_cv" value="1"
+              {{ old('allow_no_cv', $job->allow_no_cv) ? 'checked' : '' }} style="cursor: pointer;">
+            <label class="form-check-label fw-bold text-dark" for="allow_no_cv" style="font-size: 13px; cursor: pointer;">
+              <i class="fa fa-bolt text-info me-1"></i> Cho phép ứng tuyển nhanh không cần CV
+            </label>
+          </div>
+          <div class="text-muted mt-1" style="font-size: 11.5px; line-height: 1.45;">
+            Ứng viên chỉ cần điền Họ tên, SĐT và kinh nghiệm ngắn gọn (phù hợp tuyển gấp, bán hàng, thực tập sinh...).
+          </div>
+        </div>
+
+        <div class="p-3 rounded-3 mb-3" style="background: #fffbeb; border: 1px solid #fde68a;">
+          <div class="form-check form-switch mb-0">
+            <input class="form-check-input" type="checkbox" role="switch" id="isFeatured" name="isFeatured" value="1"
+              {{ empty($activePlan['allow_featured']) ? 'disabled' : (old('isFeatured', $job->isFeatured) ? 'checked' : '') }}
+              style="cursor: {{ empty($activePlan['allow_featured']) ? 'not-allowed' : 'pointer' }};">
+            <label class="form-check-label fw-bold text-dark" for="isFeatured" style="font-size: 13px; cursor: pointer;">
+              <i class="fa fa-star text-warning me-1"></i> Đẩy tin Nổi bật / Tuyển gấp
+            </label>
+          </div>
+          <div class="text-muted mt-1" style="font-size: 11.5px; line-height: 1.45;">
+            @if (!empty($activePlan['allow_featured']))
+              Hiển thị nổi bật trên trang chủ và ưu tiên đầu kết quả tìm kiếm ({{ $activePlan['name'] }}).
+            @else
+              Dành cho <strong>Gói Pro / VIP</strong>.
+              <a href="{{ route('employer.billing') }}" class="text-success fw-semibold text-decoration-none">Nâng cấp ngay →</a>
+            @endif
+          </div>
         </div>
 
         <hr class="my-3">

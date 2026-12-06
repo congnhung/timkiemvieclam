@@ -10,12 +10,22 @@
       <p class="text-muted small mb-0">Cập nhật tức thì khi có ứng viên mới nộp hồ sơ hoặc chiến dịch sắp hết hạn.</p>
     </div>
     <div class="d-flex flex-wrap gap-2">
-      <form action="{{ route('account.notifications.markAllRead') }}" method="POST" class="d-inline m-0">
-        @csrf
-        <button type="submit" class="btn btn-sm btn-light border fw-semibold">
-          <i class="fa fa-check-square-o text-success me-1"></i> Đánh dấu đã đọc tất cả
-        </button>
-      </form>
+      @if ($notifications_employer->count())
+        <form action="{{ route('account.notifications.markAllRead') }}" method="POST" class="d-inline m-0">
+          @csrf
+          <button type="submit" class="btn btn-sm btn-light border fw-semibold">
+            <i class="fa fa-check-square-o text-success me-1"></i> Đánh dấu đã đọc tất cả
+          </button>
+        </form>
+        <form action="{{ route('account.notifications.clearAll') }}" method="POST" class="d-inline m-0"
+          onsubmit="return confirm('Bạn có chắc chắn muốn xóa TẤT CẢ thông báo tuyển dụng?');">
+          @csrf
+          @method('DELETE')
+          <button type="submit" class="btn btn-sm btn-outline-danger fw-semibold">
+            <i class="fa fa-trash-o me-1"></i> Xóa tất cả
+          </button>
+        </form>
+      @endif
       <a href="{{ route('employer.candidates') }}" class="btn btn-sm btn-outline-success fw-semibold">
         Quản lý tất cả CV &rarr;
       </a>
@@ -31,7 +41,9 @@
             : asset('assets/user/images/avatar7.png');
           $isApplied = ($notification->type === 'applied');
           $isCanceled = ($notification->type === 'canceled');
-          $borderColor = $isApplied ? '#00b14f' : ($isCanceled ? '#ef4444' : '#f59e0b');
+          $borderColor = in_array($notification->type, ['applied', 'interview_confirmed', 'offer_accepted'], true)
+            ? '#00b14f'
+            : (in_array($notification->type, ['canceled', 'offer_declined'], true) ? '#ef4444' : '#f59e0b');
         @endphp
 
         <div class="p-3 rounded-3 border d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3"
@@ -68,6 +80,20 @@
                   <span class="badge bg-warning text-dark">Yêu cầu đổi lịch phỏng vấn</span> vị trí
                   <strong>{{ strip_tags($notification->jobs->title ?? 'Tin tuyển dụng') }}</strong>.
                   <a href="{{ route('employer.interviews') }}" class="fw-semibold text-decoration-none ms-1" style="color:#00b14f;">Xem lịch hẹn &rarr;</a>
+                </div>
+              @elseif ($notification->type === 'offer_accepted')
+                <div class="text-dark mb-0.5">
+                  Ứng viên <strong>{{ $notification->users->fullname ?? 'Ứng viên' }}</strong> đã
+                  <span class="badge bg-success">Xác nhận nhận việc (Offer)</span> cho vị trí
+                  <strong>{{ strip_tags($notification->jobs->title ?? 'Tin tuyển dụng') }}</strong>.
+                  <a href="{{ route('employer.interviews') }}" class="fw-semibold text-decoration-none ms-1" style="color:#00b14f;">Xem chi tiết &rarr;</a>
+                </div>
+              @elseif ($notification->type === 'offer_declined')
+                <div class="text-dark mb-0.5">
+                  Ứng viên <strong>{{ $notification->users->fullname ?? 'Ứng viên' }}</strong> đã
+                  <span class="badge bg-danger">Từ chối Thư mời nhận việc (Offer)</span> cho vị trí
+                  <strong>{{ strip_tags($notification->jobs->title ?? 'Tin tuyển dụng') }}</strong>.
+                  <a href="{{ route('employer.interviews') }}" class="fw-semibold text-decoration-none ms-1" style="color:#00b14f;">Xem lý do &rarr;</a>
                 </div>
               @elseif ($notification->type === 'job_near_expiration')
                 <div class="text-dark mb-0.5">

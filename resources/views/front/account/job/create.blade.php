@@ -3,6 +3,20 @@
 @section('page_title', 'Đăng tin Tuyển dụng mới')
 
 @section('main')
+@if (!empty($activePlan) && empty($activePlan['can_post_more']))
+  <div class="alert d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-4"
+    style="background: #fffbeb; border: 1px solid #fcd34d; border-radius: 12px; color: #92400e;">
+    <div>
+      <i class="fa fa-exclamation-triangle me-1"></i>
+      Bạn đã sử dụng <strong>{{ $activePlan['used_jobs'] }}/{{ $activePlan['job_limit'] }} tin</strong> của <strong>{{ $activePlan['name'] }}</strong>.
+      Vui lòng nâng cấp lên gói <strong>Pro / VIP</strong> để đăng thêm tin tuyển dụng.
+    </div>
+    <a href="{{ route('employer.billing') }}" class="btn btn-sm text-white fw-semibold flex-shrink-0" style="background: #00b14f;">
+      <i class="fa fa-diamond me-1"></i> Nâng cấp gói ngay
+    </a>
+  </div>
+@endif
+
 <form action="" method="post" id="createJobForm" name="createJobForm">
   <div class="row g-4 align-items-start">
     {{-- CỘT CHÍNH (8/12): Thông tin vị trí + AI viết JD + Nội dung chi tiết --}}
@@ -36,8 +50,20 @@
           </div>
 
           <div class="col-md-6 tw-form-group">
+            <label for="department">Phòng ban / Bộ phận tuyển dụng</label>
+            <input type="text" list="deptPresetList" placeholder="Chọn nhanh hoặc nhập (VD: Khối Công nghệ & IT, Phòng Kinh doanh...)"
+              id="department" name="department" class="tw-input" value="{{ old('department') }}">
+            <datalist id="deptPresetList">
+              @foreach (\App\Models\Job::departmentPresets() as $deptPreset)
+                <option value="{{ $deptPreset }}">
+              @endforeach
+            </datalist>
+            <small class="text-muted" style="font-size: 11.5px;">Giúp gom nhóm và lọc riêng CV theo từng phòng ban trên trang ATS.</small>
+          </div>
+
+          <div class="col-md-6 tw-form-group">
             <label for="jobType">Hình thức làm việc <span class="text-danger">*</span></label>
-            <select name="jobType" id="jobType" class="tw-input">
+            <select name="jobType" id="jobType" class="form-select tw-input">
               @if ($jobtypes->isNotEmpty())
                 @foreach ($jobtypes as $jobtype)
                   <option value="{{ $jobtype->id }}" {{ old('jobType') == $jobtype->id ? 'selected' : '' }}>
@@ -46,27 +72,27 @@
                 @endforeach
               @endif
             </select>
-            <p class="invalid-feedback d-block small mt-1 text-danger"></p>
+            <p class="invalid-feedback d-block small mt-1 mb-0 text-danger"></p>
           </div>
 
-          <div class="col-md-4 tw-form-group">
+          <div class="col-md-6 tw-form-group">
             <label for="vacancy">Số lượng cần tuyển <span class="text-danger">*</span></label>
             <input type="number" min="1" placeholder="Ví dụ: 3" id="vacancy" name="vacancy"
               class="tw-input" value="{{ old('vacancy', 1) }}">
-            <p class="invalid-feedback d-block small mt-1 text-danger"></p>
+            <p class="invalid-feedback d-block small mt-1 mb-0 text-danger"></p>
           </div>
 
-          <div class="col-md-4 tw-form-group">
+          <div class="col-md-6 tw-form-group">
             <label for="salary">Mức thu nhập dự kiến</label>
-            <input type="text" placeholder="VD: 15 - 20 triệu / Thỏa thuận" id="salary" name="salary"
+            <input type="text" placeholder="VD: 15 - 20 triệu" id="salary" name="salary"
               class="tw-input" value="{{ old('salary') }}">
           </div>
 
-          <div class="col-md-4 tw-form-group">
+          <div class="col-md-6 tw-form-group">
             <label for="level">Cấp bậc <span class="text-danger">*</span></label>
-            <input type="text" placeholder="VD: Nhân viên, Trưởng nhóm" id="level" name="level"
+            <input type="text" placeholder="VD: Nhân viên, Leader, Manager" id="level" name="level"
               class="tw-input" value="{{ old('level') }}">
-            <p class="invalid-feedback d-block small mt-1 text-danger"></p>
+            <p class="invalid-feedback d-block small mt-1 mb-0 text-danger"></p>
           </div>
         </div>
 
@@ -132,7 +158,9 @@
         <div class="tw-form-group mb-3">
           <label for="experience">Kinh nghiệm tối thiểu</label>
           <select name="experience" id="experience" class="tw-input">
-            <option value="1" {{ old('experience') == '1' ? 'selected' : '' }}>1 năm</option>
+            <option value="none" {{ in_array(old('experience'), ['none', '0']) ? 'selected' : '' }}>Không yêu cầu kinh nghiệm</option>
+            <option value="under_1" {{ old('experience') == 'under_1' ? 'selected' : '' }}>Dưới 1 năm</option>
+            <option value="1" {{ old('experience', '1') == '1' ? 'selected' : '' }}>1 năm</option>
             <option value="2" {{ old('experience') == '2' ? 'selected' : '' }}>2 năm</option>
             <option value="3" {{ old('experience') == '3' ? 'selected' : '' }}>3 năm</option>
             <option value="4" {{ old('experience') == '4' ? 'selected' : '' }}>4 năm</option>
@@ -156,6 +184,38 @@
         <div class="tw-form-group mb-3">
           <label for="keywords">Từ khóa kỹ năng (Tags)</label>
           <input type="text" id="keywords" name="keywords" class="tw-input" placeholder="Ví dụ: PHP, Laravel, MySQL">
+        </div>
+
+        <div class="p-3 rounded-3 mb-3" style="background: #ecfeff; border: 1px solid #a5f3fc;">
+          <div class="form-check form-switch mb-0">
+            <input class="form-check-input" type="checkbox" role="switch" id="allow_no_cv" name="allow_no_cv" value="1"
+              {{ old('allow_no_cv') ? 'checked' : '' }} style="cursor: pointer;">
+            <label class="form-check-label fw-bold text-dark" for="allow_no_cv" style="font-size: 13px; cursor: pointer;">
+              <i class="fa fa-bolt text-info me-1"></i> Cho phép ứng tuyển nhanh không cần CV
+            </label>
+          </div>
+          <div class="text-muted mt-1" style="font-size: 11.5px; line-height: 1.45;">
+            Ứng viên chỉ cần điền Họ tên, SĐT và kinh nghiệm ngắn gọn (phù hợp tuyển gấp, bán hàng, thực tập sinh...).
+          </div>
+        </div>
+
+        <div class="p-3 rounded-3 mb-3" style="background: #fffbeb; border: 1px solid #fde68a;">
+          <div class="form-check form-switch mb-0">
+            <input class="form-check-input" type="checkbox" role="switch" id="isFeatured" name="isFeatured" value="1"
+              {{ empty($activePlan['allow_featured']) ? 'disabled' : (old('isFeatured') ? 'checked' : '') }}
+              style="cursor: {{ empty($activePlan['allow_featured']) ? 'not-allowed' : 'pointer' }};">
+            <label class="form-check-label fw-bold text-dark" for="isFeatured" style="font-size: 13px; cursor: pointer;">
+              <i class="fa fa-star text-warning me-1"></i> Đẩy tin Nổi bật / Tuyển gấp
+            </label>
+          </div>
+          <div class="text-muted mt-1" style="font-size: 11.5px; line-height: 1.45;">
+            @if (!empty($activePlan['allow_featured']))
+              Hiển thị nổi bật trên trang chủ và ưu tiên đầu kết quả tìm kiếm ({{ $activePlan['name'] }}).
+            @else
+              Dành cho <strong>Gói Pro / VIP</strong>.
+              <a href="{{ route('employer.billing') }}" class="text-success fw-semibold text-decoration-none">Nâng cấp ngay →</a>
+            @endif
+          </div>
         </div>
 
         <hr class="my-3">
@@ -269,8 +329,12 @@
 
             window.location.href = "{{ route('account.myJobs') }}";
           } else {
-            var errors = response.errors;
-            toastr.warning('Có lỗi xảy ra, hãy kiểm tra lại thông tin!');
+            var errors = response.errors || {};
+            if (response.quota_exceeded && response.message) {
+              toastr.warning(response.message);
+              return;
+            }
+            toastr.warning(response.message || 'Có lỗi xảy ra, hãy kiểm tra lại thông tin!');
             
             if (errors.title) {
               $("#title").addClass('is-invalid').siblings('p').html(errors.title);

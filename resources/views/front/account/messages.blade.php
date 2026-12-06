@@ -280,8 +280,37 @@
               @endforelse
             </div>
 
+            <!-- Quick Reply Bar (Trả lời nhanh 1 chạm) -->
+            @php
+              $fullQuickReplies = (Auth::user()->role === 'employer')
+                ? [
+                    'Cảm ơn bạn đã quan tâm! Bên mình đang xem xét hồ sơ của bạn.',
+                    'Vị trí này vẫn đang tuyển, bạn gửi thêm SĐT để HR liên hệ nhanh nhé!',
+                    'Hồ sơ của bạn rất phù hợp, bạn sắp xếp phỏng vấn thời gian nào được?',
+                    'Bên mình sẽ gửi thư mời phỏng vấn chi tiết qua email cho bạn nhé.',
+                  ]
+                : [
+                    'Chào anh/chị, em rất quan tâm vị trí này và muốn tìm hiểu thêm ạ.',
+                    'Em đã nộp hồ sơ, rất mong nhận được phản hồi từ Quý công ty ạ.',
+                    'Vị trí này hiện còn nhận hồ sơ ứng tuyển không ạ?',
+                    'Em có thể sắp xếp tham gia phỏng vấn theo lịch của công ty ạ.',
+                  ];
+            @endphp
+            <div class="px-3 pt-2 pb-1 bg-white border-top d-flex flex-wrap gap-1.5" id="fullChatQuickReplies">
+              <span class="text-muted align-self-center me-1" style="font-size: 11.5px; font-weight: 600;">
+                <i class="fa fa-bolt text-success me-1"></i>Trả lời nhanh:
+              </span>
+              @foreach ($fullQuickReplies as $qr)
+                <button type="button" class="btn btn-sm py-0.5 px-2.5 rounded-pill full-quick-reply-chip"
+                  data-text="{{ $qr }}"
+                  style="font-size: 11.5px; background: #f0fdf4; color: #047857; border: 1px solid #bbf7d0;">
+                  {{ \Illuminate\Support\Str::limit($qr, 42) }}
+                </button>
+              @endforeach
+            </div>
+
             <!-- Input Form: THANH NHẬP TIN NHẮN (ĐỨNG YÊN TUYỆT ĐỐI) -->
-            <div class="p-3 border-top tw-pane-footer">
+            <div class="p-3 pt-2 tw-pane-footer">
               <form id="fullChatForm" class="d-flex align-items-center gap-2 m-0">
                 <input type="text" id="fullChatInput" class="form-control" 
                        placeholder="Nhập tin nhắn phản hồi..." autocomplete="off" style="border-radius: 20px; font-size: 14px;">
@@ -392,10 +421,10 @@ $(document).ready(function() {
 </script>
 
 @if ($activeConversation)
-<script src="https://js.pusher.com/8.2.0/pusher.min.js"></script>
 <script>
 $(document).ready(function() {
   var activeConvId = {{ $activeConversation->id }};
+  window.__activeChatConvId = activeConvId;
   var currentUserId = {{ Auth::id() }};
   var lastMsgId = {{ $activeMessages->last()->id ?? 0 }};
 
@@ -405,40 +434,78 @@ $(document).ready(function() {
   }
   scrollFullChat();
 
-  // Khởi tạo Pusher WebSocket
-  var pusherKey = "{{ config('broadcasting.connections.pusher.key') }}";
-  var pusherCluster = "{{ config('broadcasting.connections.pusher.options.cluster', 'ap1') }}";
+  // Dùng chung kết nối Pusher WebSocket toàn cục (bất đồng bộ sau khi trang tải xong)
+  var wsConnected = false;
 
-  if (pusherKey && pusherKey.trim() !== '') {
+  function bindFullChatPusher(pusher) {
+    if (!pusher) return;
     try {
-      var pusher = new Pusher(pusherKey, {
-        cluster: pusherCluster,
-        authEndpoint: '/broadcasting/auth',
-        auth: { headers: { 'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content') } }
-      });
-
       var channel = pusher.subscribe('private-chat.' + activeConvId);
+      channel.bind('pusher:subscription_succeeded', function() {
+        wsConnected = true;
+      });
       channel.bind('message.sent', function(data) {
+        var isNewOther = (data && data.id > lastMsgId && data.sender_id != currentUserId);
         appendIncomingMsg(data);
+        if (isNewOther) playFullChatPing();
       });
     } catch(e) {
       console.warn("Pusher in full chat:", e);
     }
   }
 
-  // Polling fallback mỗi 3 giây
+  if (window.__appPusher) {
+    bindFullChatPusher(window.__appPusher);
+  } else {
+    window.addEventListener('app:pusher-ready', function(e) {
+      if (e.detail && e.detail.pusher) bindFullChatPusher(e.detail.pusher);
+    }, { once: true });
+  }
+
+  function playFullChatPing() {
+    try {
+      var AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      var ctx = new AudioCtx();
+      var osc = ctx.createOscillator();
+      var gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(880, ctx.currentTime);
+      gain.gain.setValueAtTime(0.05, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.16);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.16);
+    } catch (e) {}
+  }
+
+  // Cơ chế đồng bộ dự phòng (chỉ quét chậm 15s khi WebSocket đang chạy, hoặc 3s nếu WS đứt)
+  var fullPollBusy = false;
+  var pollTicks = 0;
   setInterval(function() {
-    $.get("/account/chat/messages/" + activeConvId, function(res) {
-      if (res.status && res.messages) {
-        var hasNew = false;
-        res.messages.forEach(function(m) {
-          if (m.id > lastMsgId) {
-            appendIncomingMsg(m);
-            lastMsgId = Math.max(lastMsgId, m.id);
-            hasNew = true;
-          }
-        });
-        if (hasNew) scrollFullChat();
+    pollTicks++;
+    if (wsConnected && (pollTicks % 5 !== 0)) return;
+    if (document.hidden || fullPollBusy) return;
+    fullPollBusy = true;
+    var url = "/account/chat/messages/" + activeConvId + (lastMsgId > 0 ? ("?after_id=" + lastMsgId) : "");
+    $.ajax({
+      url: url,
+      type: "GET",
+      success: function(res) {
+        if (res.status && res.messages && res.messages.length > 0) {
+          var hasOther = false;
+          res.messages.forEach(function(m) {
+            if (m.id > lastMsgId) {
+              if (m.sender_id != currentUserId) hasOther = true;
+              appendIncomingMsg(m);
+            }
+          });
+          if (hasOther) playFullChatPing();
+        }
+      },
+      complete: function() {
+        fullPollBusy = false;
       }
     });
   }, 3000);
@@ -477,14 +544,32 @@ $(document).ready(function() {
     scrollFullChat();
   }
 
-  // Gửi tin nhắn
+  // Bấm chip Trả lời nhanh 1 chạm
+  $(document).on('click', '.full-quick-reply-chip', function() {
+    var txt = $(this).data('text');
+    if (!txt) return;
+    $('#fullChatInput').val(txt);
+    $('#fullChatForm').trigger('submit');
+  });
+
+  // Gửi tin nhắn (Optimistic UI: hiển thị ngay lập tức 0ms không chờ Pusher round-trip)
   $('#fullChatForm').on('submit', function(e) {
     e.preventDefault();
     var msg = $('#fullChatInput').val().trim();
     if (!msg) return;
 
-    $('#fullChatInput').val('');
-    $('#fullChatBtnSend').prop('disabled', true);
+    $('#fullChatInput').val('').focus();
+    $('#emptyChatNotice').remove();
+
+    var tempId = 'temp_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+    var safeText = $('<div>').text(msg).html();
+    var tempHtml = '<div id="' + tempId + '" class="d-flex align-items-end gap-2 full-chat-msg-row" style="justify-content:flex-end;opacity:0.82;">'
+      + '<div style="max-width:65%;padding:9px 13px;border-radius:14px;word-break:break-word;font-size:13.5px;line-height:1.45;display:inline-block;background:#00b14f;color:white;border-bottom-right-radius:3px;">'
+      + '<div>' + safeText + '</div>'
+      + '<small style="display:block;margin-top:3px;text-align:right;font-size:10px;opacity:0.85;color:rgba(255,255,255,0.85);">Vừa xong</small>'
+      + '</div></div>';
+    $('#fullChatMessages').append(tempHtml);
+    scrollFullChat();
 
     $.ajax({
       url: "/account/chat/send/" + activeConvId,
@@ -494,13 +579,14 @@ $(document).ready(function() {
         _token: "{{ csrf_token() }}"
       },
       success: function(res) {
-        $('#fullChatBtnSend').prop('disabled', false);
+        $('#' + tempId).remove();
         if (res.status && res.message) {
           appendIncomingMsg(res.message);
         }
       },
       error: function(xhr) {
-        $('#fullChatBtnSend').prop('disabled', false);
+        $('#' + tempId).remove();
+        $('#fullChatInput').val(msg).focus();
         var err = (xhr.responseJSON && xhr.responseJSON.message) ? xhr.responseJSON.message : 'Không gửi được tin nhắn.';
         if (typeof toastr !== 'undefined') toastr.error(err);
       }

@@ -137,16 +137,71 @@ class RecruitmentWorkflowController extends Controller
             });
         }
 
-        $resumes = $query->orderBy('resumes.is_default', 'DESC')
-            ->orderBy('resumes.updated_at', 'DESC')
-            ->paginate(9)
-            ->withQueryString();
-
-        // Danh sách công việc đang mở của Nhà tuyển dụng để gửi lời mời ứng tuyển
+        // Danh sách công việc đang mở của Nhà tuyển dụng để gửi lời mời & chạy AI đối chiếu kho CV
         $employerJobs = Job::where('user_id', Auth::id())
             ->where('status', 1)
+            ->with('career')
             ->orderBy('created_at', 'DESC')
             ->get();
+
+        // AI Quét Kho CV cho 1 công việc cụ thể mà Nhà tuyển dụng chọn (?ai_job_id=...)
+        $selectedAiJob = null;
+        $aiPoolSummary = null;
+        $aiScoreMap = [];
+
+        if ($request->filled('ai_job_id')) {
+            $selectedAiJob = $employerJobs->firstWhere('id', (int) $request->ai_job_id);
+        }
+
+        if ($selectedAiJob) {
+            $allPool = $query->orderBy('resumes.is_default', 'DESC')
+                ->orderBy('resumes.updated_at', 'DESC')
+                ->get();
+
+            $talentMatch = app(\App\Services\TalentMatchService::class);
+            $analysis = $talentMatch->analyzePoolForJob($selectedAiJob, $allPool, Auth::id());
+
+            $aiPoolSummary = [
+                'total_pool' => $analysis['total_pool'],
+                'matched_count' => $analysis['matched_count'],
+                'high_count' => $analysis['high_count'],
+                'medium_count' => $analysis['medium_count'],
+                'match_rate' => $analysis['match_rate'],
+                'avg_matched_score' => $analysis['avg_matched_score'],
+                'job_skills' => $analysis['job_skills'],
+            ];
+
+            $onlyMatched = $request->get('only_matched') === '1';
+            $rankedResumes = collect();
+            foreach ($analysis['candidates'] as $item) {
+                $cv = $item['resume'];
+                $aiScoreMap[$cv->id] = [
+                    'score' => $item['score'],
+                    'tier' => $item['tier'],
+                    'matched_skills' => $item['matched_skills'],
+                    'missing_skills' => $item['missing_skills'],
+                    'already_applied' => $item['already_applied'],
+                ];
+                if (!$onlyMatched || $item['score'] >= 55) {
+                    $rankedResumes->push($cv);
+                }
+            }
+
+            $perPage = 9;
+            $page = max(1, (int) $request->get('page', 1));
+            $resumes = new \Illuminate\Pagination\LengthAwarePaginator(
+                $rankedResumes->forPage($page, $perPage)->values(),
+                $rankedResumes->count(),
+                $perPage,
+                $page,
+                ['path' => $request->url(), 'query' => $request->query()]
+            );
+        } else {
+            $resumes = $query->orderBy('resumes.is_default', 'DESC')
+                ->orderBy('resumes.updated_at', 'DESC')
+                ->paginate(9)
+                ->withQueryString();
+        }
 
         // Lấy danh sách ứng viên đã được Nhà tuyển dụng này mời từ bảng `job_invitations`
         $invitations = \App\Models\JobInvitation::where('employer_id', Auth::id())
@@ -169,6 +224,9 @@ class RecruitmentWorkflowController extends Controller
             'employerJobs' => $employerJobs,
             'invitedMap' => $invitedMap,
             'invitedCount' => $invitedCount,
+            'selectedAiJob' => $selectedAiJob,
+            'aiPoolSummary' => $aiPoolSummary,
+            'aiScoreMap' => $aiScoreMap,
         ]);
     }
 
@@ -405,10 +463,21 @@ class RecruitmentWorkflowController extends Controller
             ->count();
 
         $tab = $request->input('tab', 'waiting');
+        // Chỉ JOIN với vòng phỏng vấn mới nhất (MAX round_number) để tránh nhân bản dòng khi ứng viên phỏng vấn nhiều vòng
+        $latestRoundsSub = DB::table('interviews')
+            ->select('job_application_id', DB::raw('MAX(round_number) as max_round'))
+            ->groupBy('job_application_id');
+
         $query = (clone $baseQuery)
-            ->leftJoin('interviews', 'interviews.job_application_id', '=', 'job_applications.id')
+            ->leftJoinSub($latestRoundsSub, 'latest_iv', function ($join) {
+                $join->on('latest_iv.job_application_id', '=', 'job_applications.id');
+            })
+            ->leftJoin('interviews', function ($join) {
+                $join->on('interviews.job_application_id', '=', 'latest_iv.job_application_id')
+                    ->on('interviews.round_number', '=', 'latest_iv.max_round');
+            })
             ->select('job_applications.*')
-            ->with(['user', 'job', 'resume', 'interview']);
+            ->with(['user', 'job', 'resume', 'interview', 'interviews', 'emailLogs']);
 
         if ($tab === 'waiting') {
             $query->where('job_applications.status', '2');
@@ -607,7 +676,7 @@ class RecruitmentWorkflowController extends Controller
     /**
      * Bảng Tổng quan Chiến dịch Tuyển dụng cho Nhà tuyển dụng (Employer Dashboard)
      */
-    public function employerDashboard()
+    public function employerDashboard(Request $request)
     {
         if (!Auth::check() || Auth::user()->role !== 'employer') {
             return redirect()->route('account.profile');
@@ -626,13 +695,23 @@ class RecruitmentWorkflowController extends Controller
         $hiredCount = (clone $allApplications)->where('status', '3')->count();
         $rejectedCount = (clone $allApplications)->where('status', '4')->count();
 
+        $latestUpcomingSub = DB::table('interviews')
+            ->select('job_application_id', DB::raw('MAX(round_number) as max_round'))
+            ->groupBy('job_application_id');
+
         $upcomingInterviews = JobApplication::where('job_applications.employer_id', $employerId)
             ->where('job_applications.status', '2')
-            ->join('interviews', 'interviews.job_application_id', '=', 'job_applications.id')
+            ->joinSub($latestUpcomingSub, 'latest_iv', function ($join) {
+                $join->on('latest_iv.job_application_id', '=', 'job_applications.id');
+            })
+            ->join('interviews', function ($join) {
+                $join->on('interviews.job_application_id', '=', 'latest_iv.job_application_id')
+                    ->on('interviews.round_number', '=', 'latest_iv.max_round');
+            })
             ->whereNotNull('interviews.interview_date')
             ->where('interviews.interview_date', '>=', now()->subHours(2))
             ->select('job_applications.*')
-            ->with(['user', 'job', 'interview'])
+            ->with(['user', 'job', 'interview', 'interviews'])
             ->orderBy('interviews.interview_date', 'ASC')
             ->take(5)
             ->get();
@@ -643,23 +722,121 @@ class RecruitmentWorkflowController extends Controller
             ->take(6)
             ->get();
 
-        // Biểu đồ lượng CV nộp 7 ngày gần nhất
-        $rawDaily = JobApplication::where('employer_id', $employerId)
-            ->where('created_at', '>=', Carbon::now()->subDays(6)->startOfDay())
-            ->selectRaw('DATE(created_at) as d, COUNT(*) as total')
-            ->groupBy('d')
-            ->pluck('total', 'd')
-            ->toArray();
+        // Biểu đồ lượng CV ứng tuyển theo khoảng thời gian người dùng chọn
+        $chartRange = (string) $request->input('range', '7d');
+        $allowedRanges = ['7d', '14d', '30d', 'month', '6m', '12m', 'custom'];
+        if (!in_array($chartRange, $allowedRanges, true)) {
+            $chartRange = '7d';
+        }
+
+        $today = Carbon::today();
+        $groupByMonth = false;
+        $chartRangeTitle = '7 ngày gần nhất';
+
+        if ($chartRange === '14d') {
+            $startDate = $today->copy()->subDays(13)->startOfDay();
+            $endDate = $today->copy()->endOfDay();
+            $chartRangeTitle = '14 ngày gần nhất';
+        } elseif ($chartRange === '30d') {
+            $startDate = $today->copy()->subDays(29)->startOfDay();
+            $endDate = $today->copy()->endOfDay();
+            $chartRangeTitle = '30 ngày gần nhất';
+        } elseif ($chartRange === 'month') {
+            $startDate = $today->copy()->startOfMonth()->startOfDay();
+            $endDate = $today->copy()->endOfDay();
+            $chartRangeTitle = 'Tháng ' . $today->format('m/Y');
+        } elseif ($chartRange === '6m') {
+            $startDate = $today->copy()->subMonths(5)->startOfMonth()->startOfDay();
+            $endDate = $today->copy()->endOfDay();
+            $groupByMonth = true;
+            $chartRangeTitle = '6 tháng gần nhất';
+        } elseif ($chartRange === '12m') {
+            $startDate = $today->copy()->subMonths(11)->startOfMonth()->startOfDay();
+            $endDate = $today->copy()->endOfDay();
+            $groupByMonth = true;
+            $chartRangeTitle = '12 tháng gần nhất';
+        } elseif ($chartRange === 'custom') {
+            try {
+                $startDate = $request->filled('from_date')
+                    ? Carbon::parse($request->input('from_date'))->startOfDay()
+                    : $today->copy()->subDays(6)->startOfDay();
+            } catch (\Throwable $e) {
+                $startDate = $today->copy()->subDays(6)->startOfDay();
+            }
+            try {
+                $endDate = $request->filled('to_date')
+                    ? Carbon::parse($request->input('to_date'))->endOfDay()
+                    : $today->copy()->endOfDay();
+            } catch (\Throwable $e) {
+                $endDate = $today->copy()->endOfDay();
+            }
+
+            if ($startDate->gt($endDate)) {
+                $tmp = $startDate->copy();
+                $startDate = $endDate->copy()->startOfDay();
+                $endDate = $tmp->endOfDay();
+            }
+
+            $diffDays = $startDate->diffInDays($endDate) + 1;
+            if ($diffDays > 31) {
+                $groupByMonth = true;
+            }
+            $chartRangeTitle = $startDate->format('d/m/Y') . ' – ' . $endDate->format('d/m/Y');
+        } else {
+            $startDate = $today->copy()->subDays(6)->startOfDay();
+            $endDate = $today->copy()->endOfDay();
+            $chartRangeTitle = '7 ngày gần nhất';
+        }
 
         $dailyChart = [];
-        for ($i = 6; $i >= 0; $i--) {
-            $dayObj = Carbon::now()->subDays($i);
-            $key = $dayObj->format('Y-m-d');
-            $dailyChart[] = [
-                'label' => $dayObj->format('d/m'),
-                'count' => (int) ($rawDaily[$key] ?? 0),
-            ];
+        $chartPeriodTotal = 0;
+
+        if ($groupByMonth) {
+            $rawMonthly = JobApplication::where('employer_id', $employerId)
+                ->whereBetween('created_at', [$startDate, $endDate])
+                ->selectRaw("DATE_FORMAT(created_at, '%Y-%m') as m, COUNT(*) as total")
+                ->groupBy('m')
+                ->pluck('total', 'm')
+                ->toArray();
+
+            $cursor = $startDate->copy()->startOfMonth();
+            $endMonth = $endDate->copy()->startOfMonth();
+            while ($cursor->lte($endMonth)) {
+                $key = $cursor->format('Y-m');
+                $cnt = (int) ($rawMonthly[$key] ?? 0);
+                $chartPeriodTotal += $cnt;
+                $dailyChart[] = [
+                    'label' => 'T' . $cursor->format('n/y'),
+                    'full_label' => 'Tháng ' . $cursor->format('m/Y'),
+                    'count' => $cnt,
+                ];
+                $cursor->addMonth();
+            }
+        } else {
+            $rawDaily = JobApplication::where('employer_id', $employerId)
+                ->whereBetween('created_at', [$startDate, $endDate])
+                ->selectRaw('DATE(created_at) as d, COUNT(*) as total')
+                ->groupBy('d')
+                ->pluck('total', 'd')
+                ->toArray();
+
+            $cursor = $startDate->copy()->startOfDay();
+            $endDay = $endDate->copy()->startOfDay();
+            while ($cursor->lte($endDay)) {
+                $key = $cursor->format('Y-m-d');
+                $cnt = (int) ($rawDaily[$key] ?? 0);
+                $chartPeriodTotal += $cnt;
+                $dailyChart[] = [
+                    'label' => $cursor->format('d/m'),
+                    'full_label' => $cursor->format('d/m/Y'),
+                    'count' => $cnt,
+                ];
+                $cursor->addDay();
+            }
         }
+
+        $chartFromDate = $startDate->format('Y-m-d');
+        $chartToDate = $endDate->format('Y-m-d');
 
         return view('front.account.employer.dashboard', compact(
             'totalJobs',
@@ -672,12 +849,91 @@ class RecruitmentWorkflowController extends Controller
             'rejectedCount',
             'upcomingInterviews',
             'recentApplications',
-            'dailyChart'
+            'dailyChart',
+            'chartRange',
+            'chartRangeTitle',
+            'chartPeriodTotal',
+            'chartFromDate',
+            'chartToDate'
         ));
     }
 
     /**
-     * Quản lý CV Ứng viên tập trung (ATS) cho Nhà tuyển dụng — lọc trên toàn bộ chiến dịch
+     * Helper áp dụng bộ lọc đa tầng ATS (Phòng ban, Ngành nghề, Vị trí, Loại CV, Từ khóa)
+     */
+    private function applyAtsCandidateFilters($query, Request $request, bool $includeKeywordAndCvFilter = true): void
+    {
+        if ($request->filled('department')) {
+            $dept = trim((string) $request->department);
+            if ($dept === '__unassigned__') {
+                $query->whereHas('job', function ($jq) {
+                    $jq->whereNull('department')->orWhere('department', '');
+                });
+            } else {
+                $query->whereHas('job', function ($jq) use ($dept) {
+                    $jq->where('department', $dept);
+                });
+            }
+        }
+
+        if ($request->filled('career_id')) {
+            $careerId = (int) $request->career_id;
+            $query->whereHas('job', function ($jq) use ($careerId) {
+                $jq->where('career_id', $careerId);
+            });
+        }
+
+        if ($request->filled('job_id')) {
+            $query->where('job_id', (int) $request->job_id);
+        }
+
+        if (!$includeKeywordAndCvFilter) {
+            return;
+        }
+
+        if ($request->filled('cv_filter')) {
+            $cf = (string) $request->cv_filter;
+            if ($cf === 'unviewed') {
+                $query->whereNull('viewed_at');
+            } elseif ($cf === 'online') {
+                $query->where(function ($q) {
+                    $q->where('cv_type', 'online')
+                        ->orWhereNotNull('resume_id')
+                        ->orWhere('cv_path', 'like', 'online:%');
+                });
+            } elseif ($cf === 'upload') {
+                $query->where(function ($q) {
+                    $q->where(function ($sq) {
+                        $sq->whereNull('cv_type')->orWhere('cv_type', 'upload');
+                    })
+                        ->whereNull('resume_id')
+                        ->where('cv_path', 'not like', 'online:%')
+                        ->where('cv_path', '!=', 'quick:no_cv');
+                });
+            } elseif ($cf === 'quick') {
+                $query->where(function ($q) {
+                    $q->where('cv_type', 'quick')->orWhere('cv_path', 'quick:no_cv');
+                });
+            } elseif ($cf === 'has_note') {
+                $query->whereNotNull('hr_note')->where('hr_note', '!=', '');
+            }
+        }
+
+        if ($request->filled('keyword')) {
+            $kw = trim((string) $request->keyword);
+            $query->where(function ($outer) use ($kw) {
+                $outer->where('hr_note', 'like', "%{$kw}%")
+                    ->orWhereHas('user', function ($uq) use ($kw) {
+                        $uq->where('fullname', 'like', "%{$kw}%")
+                            ->orWhere('email', 'like', "%{$kw}%")
+                            ->orWhere('mobile', 'like', "%{$kw}%");
+                    });
+            });
+        }
+    }
+
+    /**
+     * Quản lý CV Ứng viên tập trung (ATS) cho Nhà tuyển dụng — lọc đa tầng Phòng ban / Ngành nghề / Chiến dịch
      */
     public function employerCandidates(Request $request)
     {
@@ -686,12 +942,72 @@ class RecruitmentWorkflowController extends Controller
         }
 
         $employerId = Auth::id();
-        $employerJobs = Job::where('user_id', $employerId)->orderBy('created_at', 'DESC')->get();
+        $employerJobs = Job::where('user_id', $employerId)
+            ->with('career')
+            ->withCount('applications')
+            ->orderBy('created_at', 'DESC')
+            ->get();
+
+        // Thống kê theo Phòng ban / Bộ phận (số tin & tổng số CV)
+        $departments = $employerJobs
+            ->groupBy(function ($j) {
+                $d = trim((string) ($j->department ?? ''));
+                return $d !== '' ? $d : '__unassigned__';
+            })
+            ->map(function ($grp, $key) {
+                return [
+                    'key' => $key,
+                    'label' => $key === '__unassigned__' ? 'Chưa phân phòng ban' : $key,
+                    'jobs_count' => $grp->count(),
+                    'apps_count' => (int) $grp->sum('applications_count'),
+                ];
+            })
+            ->sortByDesc('apps_count')
+            ->values();
+
+        // Thống kê theo Ngành nghề chuyên môn
+        $employerCareers = $employerJobs
+            ->filter(fn($j) => $j->career !== null)
+            ->groupBy('career_id')
+            ->map(function ($grp) {
+                $first = $grp->first();
+                return [
+                    'id' => $first->career_id,
+                    'name' => $first->career->name,
+                    'jobs_count' => $grp->count(),
+                    'apps_count' => (int) $grp->sum('applications_count'),
+                ];
+            })
+            ->sortBy('name')
+            ->values();
+
+        // Lọc danh sách tin hiển thị trong dropdown Vị trí theo Phòng ban & Ngành nghề đang chọn
+        $dropdownJobs = $employerJobs->filter(function ($j) use ($request) {
+            if ($request->filled('department')) {
+                $dept = trim((string) $request->department);
+                $jDept = trim((string) ($j->department ?? ''));
+                if ($dept === '__unassigned__' && $jDept !== '') {
+                    return false;
+                }
+                if ($dept !== '__unassigned__' && $jDept !== $dept) {
+                    return false;
+                }
+            }
+            if ($request->filled('career_id') && (int) $j->career_id !== (int) $request->career_id) {
+                return false;
+            }
+            return true;
+        });
+
+        $groupedDropdownJobs = $dropdownJobs->groupBy(function ($j) {
+            $d = trim((string) ($j->department ?? ''));
+            return $d !== '' ? $d : 'Chưa phân phòng ban';
+        });
+
+        $totalEmployerApps = (int) $employerJobs->sum('applications_count');
 
         $baseQuery = JobApplication::where('employer_id', $employerId);
-        if ($request->filled('job_id')) {
-            $baseQuery->where('job_id', (int) $request->job_id);
-        }
+        $this->applyAtsCandidateFilters($baseQuery, $request, true);
 
         $statusCounts = [
             'all' => (clone $baseQuery)->count(),
@@ -703,20 +1019,11 @@ class RecruitmentWorkflowController extends Controller
         ];
 
         $query = clone $baseQuery;
-        $query->with(['user', 'job', 'resume']);
+        $query->with(['user', 'job.career', 'resume']);
 
         $currentStatus = $request->input('status', 'all');
         if ($currentStatus !== 'all' && in_array((string) $currentStatus, ['0', '1', '2', '3', '4'], true)) {
             $query->where('status', (string) $currentStatus);
-        }
-
-        if ($request->filled('keyword')) {
-            $kw = trim($request->keyword);
-            $query->whereHas('user', function ($uq) use ($kw) {
-                $uq->where('fullname', 'like', "%{$kw}%")
-                    ->orWhere('email', 'like', "%{$kw}%")
-                    ->orWhere('mobile', 'like', "%{$kw}%");
-            });
         }
 
         $sort = $request->input('sort', 'latest');
@@ -732,7 +1039,7 @@ class RecruitmentWorkflowController extends Controller
         $gemini = app(\App\Services\GeminiService::class);
         foreach ($applications as $app) {
             if ($app->ai_match_score === null && $app->job) {
-                $resumeToScore = $app->resume ?? Resume::where('user_id', $app->user_id)->orderBy('is_default', 'DESC')->first();
+                $resumeToScore = $app->resume ?? Resume::bestForUser($app->user_id);
                 if ($resumeToScore) {
                     $matchData = $gemini->matchScore($app->job, $resumeToScore);
                     $app->ai_match_score = $matchData['score'] ?? 70;
@@ -745,6 +1052,11 @@ class RecruitmentWorkflowController extends Controller
         return view('front.account.employer.candidates', compact(
             'applications',
             'employerJobs',
+            'dropdownJobs',
+            'groupedDropdownJobs',
+            'departments',
+            'employerCareers',
+            'totalEmployerApps',
             'statusCounts',
             'currentStatus',
             'sort'
@@ -752,7 +1064,95 @@ class RecruitmentWorkflowController extends Controller
     }
 
     /**
-     * Xuất toàn bộ (hoặc theo bộ lọc) danh sách CV ứng viên của Nhà tuyển dụng ra Excel (.csv UTF-8)
+     * Lưu nhanh Ghi chú đánh giá nội bộ HR cho từng hồ sơ ứng tuyển (AJAX)
+     */
+    public function saveApplicationHrNote(Request $request, $id)
+    {
+        if (!Auth::check() || Auth::user()->role !== 'employer') {
+            return response()->json([
+                'status' => false,
+                'message' => 'Bạn không có quyền thực hiện thao tác này.',
+            ], 403);
+        }
+
+        $request->validate([
+            'hr_note' => 'nullable|string|max:2000',
+        ]);
+
+        $app = JobApplication::where('id', (int) $id)
+            ->where('employer_id', Auth::id())
+            ->first();
+
+        if (!$app) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Không tìm thấy hồ sơ ứng tuyển.',
+            ], 404);
+        }
+
+        $note = trim((string) $request->input('hr_note', ''));
+        $app->hr_note = $note !== '' ? $note : null;
+        $app->save();
+
+        return response()->json([
+            'status' => true,
+            'hr_note' => $app->hr_note,
+            'message' => $app->hr_note
+                ? 'Đã lưu ghi chú nội bộ HR!'
+                : 'Đã xóa ghi chú nội bộ HR.',
+        ]);
+    }
+
+    /**
+     * Chấm điểm lại độ tương thích CV & JD trực tiếp bằng Google Gemini AI (AJAX)
+     */
+    public function rescoreApplicationAi(Request $request, $id, \App\Services\GeminiService $gemini)
+    {
+        if (!Auth::check() || Auth::user()->role !== 'employer') {
+            return response()->json(['status' => false, 'message' => 'Không có quyền truy cập.'], 403);
+        }
+
+        $app = JobApplication::where('id', (int) $id)
+            ->where('employer_id', Auth::id())
+            ->with(['job.career', 'resume', 'user'])
+            ->first();
+
+        if (!$app || !$app->job) {
+            return response()->json(['status' => false, 'message' => 'Không tìm thấy hồ sơ hoặc tin tuyển dụng.'], 404);
+        }
+
+        $resumeToScore = $app->resume ?? Resume::bestForUser($app->user_id);
+        if (!$resumeToScore) {
+            $qd = is_array($app->quick_apply_data) ? $app->quick_apply_data : [];
+            $resumeToScore = (object) [
+                'candidate_title' => $app->user->fullname ?? 'Ứng viên',
+                'objective' => $qd['summary'] ?? ($app->cover_letter ?? ''),
+                'skills_data' => [],
+                'experience_data' => !empty($qd['experience'])
+                    ? [['position' => 'Kinh nghiệm khai báo', 'company' => $qd['province'] ?? '', 'description' => $qd['experience']]]
+                    : [],
+                'education_data' => [],
+            ];
+        }
+
+        $matchData = $gemini->matchScore($app->job, $resumeToScore, true);
+        $app->ai_match_score = $matchData['score'] ?? 70;
+        $app->ai_match_data = $matchData;
+        $app->save();
+
+        return response()->json([
+            'status' => true,
+            'score' => $app->ai_match_score,
+            'data' => $matchData,
+            'source' => $matchData['source'] ?? 'heuristic',
+            'message' => ($matchData['source'] ?? '') === 'gemini'
+                ? 'Google Gemini AI vừa phân tích và chấm điểm lại hồ sơ thành công!'
+                : 'Đã chấm điểm lại bằng bộ đánh giá dự phòng.',
+        ]);
+    }
+
+    /**
+     * Xuất toàn bộ (hoặc theo bộ lọc đa tầng Phòng ban / Ngành nghề / Vị trí) danh sách CV ra Excel (.csv UTF-8)
      */
     public function exportAllCandidatesCsv(Request $request)
     {
@@ -760,10 +1160,9 @@ class RecruitmentWorkflowController extends Controller
             abort(403);
         }
 
-        $query = JobApplication::where('employer_id', Auth::id())->with(['user', 'job']);
-        if ($request->filled('job_id')) {
-            $query->where('job_id', (int) $request->job_id);
-        }
+        $query = JobApplication::where('employer_id', Auth::id())->with(['user', 'job.career']);
+        $this->applyAtsCandidateFilters($query, $request, true);
+
         if ($request->filled('status') && $request->status !== 'all') {
             $query->where('status', (string) $request->status);
         }
@@ -772,7 +1171,7 @@ class RecruitmentWorkflowController extends Controller
             ->orderBy('created_at', 'DESC')
             ->get();
 
-        $fileName = 'Danh_sach_ung_vien_TopWork_' . date('dmY_His') . '.csv';
+        $fileName = 'Danh_sach_ung_vien_' . date('dmY_His') . '.csv';
         $headers = [
             'Content-Type' => 'text/csv; charset=UTF-8',
             'Content-Disposition' => 'attachment; filename="' . $fileName . '"',
@@ -782,8 +1181,10 @@ class RecruitmentWorkflowController extends Controller
             $file = fopen('php://output', 'w');
             fwrite($file, "\xEF\xBB\xBF");
             fputcsv($file, [
-                'STT', 'Họ và tên', 'Email', 'Số điện thoại', 'Vị trí ứng tuyển',
-                'Điểm AI Match (%)', 'Ngày nộp', 'Trạng thái', 'Lịch phỏng vấn', 'Thư giới thiệu'
+                'STT', 'Họ và tên', 'Email', 'Số điện thoại',
+                'Phòng ban / Bộ phận', 'Ngành nghề', 'Vị trí ứng tuyển', 'Hình thức hồ sơ',
+                'Điểm AI Match (%)', 'Ngày nộp', 'Trạng thái', 'Lịch phỏng vấn',
+                'Ghi chú nội bộ HR', 'Thư giới thiệu'
             ]);
 
             $statusLabels = [
@@ -792,16 +1193,28 @@ class RecruitmentWorkflowController extends Controller
             ];
 
             foreach ($applications as $i => $app) {
+                if ($app->cv_type === 'quick' || $app->cv_path === 'quick:no_cv') {
+                    $cvTypeLabel = 'Hồ sơ nhanh (Không CV)';
+                } elseif ($app->cv_type === 'online' || $app->resume_id || str_starts_with((string) $app->cv_path, 'online:')) {
+                    $cvTypeLabel = 'CV Online';
+                } else {
+                    $cvTypeLabel = 'File tải lên';
+                }
+
                 fputcsv($file, [
                     $i + 1,
                     $app->user->fullname ?? 'Ứng viên',
                     $app->user->email ?? '',
                     $app->user->mobile ?? 'Chưa cập nhật',
+                    $app->job->department ?: 'Chưa phân phòng ban',
+                    $app->job->career->name ?? '',
                     strip_tags($app->job->title ?? ''),
+                    $cvTypeLabel,
                     $app->ai_match_score ? ($app->ai_match_score . '%') : 'Chưa tính',
                     !empty($app->applied_date) ? Carbon::parse($app->applied_date)->format('d/m/Y H:i') : '',
                     $statusLabels[(string) $app->status] ?? 'Chờ duyệt',
                     !empty($app->interview_date) ? Carbon::parse($app->interview_date)->format('H:i d/m/Y') : '',
+                    $app->hr_note ?? '',
                     $app->cover_letter ?? '',
                 ]);
             }
@@ -882,7 +1295,7 @@ class RecruitmentWorkflowController extends Controller
 
         $application = JobApplication::where('id', $applicationId)
             ->where('user_id', Auth::id())
-            ->with(['job', 'interview'])
+            ->with(['job', 'interview', 'employer'])
             ->firstOrFail();
 
         $responseType = $request->input('response');
@@ -894,14 +1307,30 @@ class RecruitmentWorkflowController extends Controller
             ]);
         }
 
-        $interview = \App\Models\Interview::updateOrCreate(
-            ['job_application_id' => $application->id],
-            [
+        $interviewId = $request->input('interview_id');
+        $interview = $interviewId
+            ? \App\Models\Interview::where('id', $interviewId)->where('job_application_id', $application->id)->first()
+            : $application->interviews()->reorder('round_number', 'desc')->first();
+
+        if ($interview) {
+            $interview->update([
                 'candidate_response' => $responseType,
                 'candidate_response_note' => $note ?: null,
                 'responded_at' => now(),
-            ]
-        );
+            ]);
+        } else {
+            $interview = \App\Models\Interview::create([
+                'job_application_id' => $application->id,
+                'round_number' => 1,
+                'round_name' => \App\Models\Interview::defaultRoundName(1),
+                'result' => 'pending',
+                'candidate_response' => $responseType,
+                'candidate_response_note' => $note ?: null,
+                'responded_at' => now(),
+            ]);
+        }
+
+        $eventType = $responseType === 'confirmed' ? 'interview_confirmed' : 'interview_reschedule';
 
         // Gửi thông báo ngược lại cho Nhà tuyển dụng trên bảng notifications_employer
         try {
@@ -909,16 +1338,154 @@ class RecruitmentWorkflowController extends Controller
                 'employer_id' => $application->employer_id,
                 'job_notification_id' => $application->job_id,
                 'user_id' => Auth::id(),
-                'type' => $responseType === 'confirmed' ? 'interview_confirmed' : 'interview_reschedule',
+                'type' => $eventType,
                 'is_read' => false,
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
+            \App\Events\RealtimeNotification::push(
+                (int) $application->employer_id,
+                'Phản hồi lịch phỏng vấn',
+                (Auth::user()->fullname ?: 'Ứng viên') . ($responseType === 'confirmed' ? ' đã xác nhận tham gia phỏng vấn' : ' đề xuất đổi lịch phỏng vấn') . ' vị trí: ' . ($application->job->title ?? ''),
+                route('employer.interviews'),
+                $responseType === 'confirmed' ? 'success' : 'warning'
+            );
         } catch (\Throwable $e) {}
+
+        // Gửi Gmail thật tới Nhà tuyển dụng & lưu bảng email_logs
+        $employer = $application->employer ?: User::find($application->employer_id);
+        if ($employer && !empty($employer->email)) {
+            $empMailable = new \App\Mail\JobNotificationEmail([
+                'event_type' => $eventType,
+                'employer' => $employer,
+                'user' => Auth::user(),
+                'job' => $application->job,
+                'round_name' => $interview->round_name ?: \App\Models\Interview::defaultRoundName((int) $interview->round_number),
+                'interview_date' => $interview->interview_date ? Carbon::parse($interview->interview_date)->format('H:i d/m/Y') : '',
+                'candidate_note' => $note,
+                'action_url' => route('employer.interviews'),
+            ]);
+            $empSubject = $empMailable->envelope()->subject;
+            try {
+                \Illuminate\Support\Facades\Mail::to($employer->email)->send($empMailable);
+                \App\Models\EmailLog::create([
+                    'job_application_id' => $application->id,
+                    'interview_id' => $interview->id,
+                    'sender_id' => Auth::id(),
+                    'recipient_id' => $employer->id,
+                    'recipient_email' => $employer->email,
+                    'event_type' => $eventType,
+                    'round_number' => (int) $interview->round_number,
+                    'subject' => $empSubject,
+                    'body_summary' => $note ?: ($responseType === 'confirmed' ? 'Ứng viên xác nhận tham gia phỏng vấn' : 'Ứng viên xin đổi lịch phỏng vấn'),
+                    'status' => 'sent',
+                    'error_message' => null,
+                    'sent_at' => now(),
+                ]);
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('Không gửi được Gmail phản hồi PV tới NTD: ' . $e->getMessage());
+            }
+        }
 
         $msg = $responseType === 'confirmed'
             ? 'Bạn đã xác nhận tham gia phỏng vấn! Nhà tuyển dụng đã nhận được thông báo.'
             : 'Đã gửi yêu cầu đổi lịch phỏng vấn tới Nhà tuyển dụng!';
+
+        return redirect()->back()->with('toastr', ['success' => $msg]);
+    }
+
+    /**
+     * Ứng viên xác nhận nhận việc (Đồng ý Offer) hoặc từ chối Thư mời nhận việc
+     */
+    public function respondOffer(Request $request, $applicationId)
+    {
+        $request->validate([
+            'response' => 'required|in:accepted,declined',
+            'note' => 'nullable|string|max:1000',
+        ]);
+
+        $application = JobApplication::where('id', $applicationId)
+            ->where('user_id', Auth::id())
+            ->where('status', '3')
+            ->with(['job', 'employer', 'offer'])
+            ->firstOrFail();
+
+        $resp = $request->input('response');
+        $note = trim((string) $request->input('note', ''));
+
+        if ($resp === 'declined' && $note === '') {
+            return redirect()->back()->with('toastr', [
+                'warning' => 'Vui lòng nhập lý do nếu bạn muốn từ chối hoặc trao đổi thêm về Offer.',
+            ]);
+        }
+
+        $offer = \App\Models\JobOffer::updateOrCreate(
+            ['job_application_id' => $application->id],
+            [
+                'candidate_response' => $resp,
+                'candidate_response_note' => $note ?: null,
+                'responded_at' => now(),
+            ]
+        );
+
+        $eventType = $resp === 'accepted' ? 'offer_accepted' : 'offer_declined';
+
+        try {
+            DB::table('notifications_employer')->insert([
+                'employer_id' => $application->employer_id,
+                'job_notification_id' => $application->job_id,
+                'user_id' => Auth::id(),
+                'type' => $eventType,
+                'is_read' => false,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+            \App\Events\RealtimeNotification::push(
+                (int) $application->employer_id,
+                'Phản hồi thư mời nhận việc',
+                (Auth::user()->fullname ?: 'Ứng viên') . ($resp === 'accepted' ? ' đã chấp nhận lời mời nhận việc' : ' đã từ chối lời mời nhận việc') . ' vị trí: ' . ($application->job->title ?? ''),
+                route('employer.candidates'),
+                $resp === 'accepted' ? 'success' : 'warning'
+            );
+        } catch (\Throwable $e) {}
+
+        // Gửi Gmail thật báo Nhà tuyển dụng khi ứng viên xác nhận nhận việc hoặc từ chối Offer
+        $employer = $application->employer ?: User::find($application->employer_id);
+        if ($employer && !empty($employer->email)) {
+            $empMailable = new \App\Mail\JobNotificationEmail([
+                'event_type' => $eventType,
+                'employer' => $employer,
+                'user' => Auth::user(),
+                'job' => $application->job,
+                'offer_start_date' => $offer->start_date ? Carbon::parse($offer->start_date)->format('H:i d/m/Y') : '',
+                'candidate_note' => $note,
+                'action_url' => route('employer.interviews', ['tab' => 'passed']),
+            ]);
+            $empSubject = $empMailable->envelope()->subject;
+            try {
+                \Illuminate\Support\Facades\Mail::to($employer->email)->send($empMailable);
+                \App\Models\EmailLog::create([
+                    'job_application_id' => $application->id,
+                    'interview_id' => null,
+                    'sender_id' => Auth::id(),
+                    'recipient_id' => $employer->id,
+                    'recipient_email' => $employer->email,
+                    'event_type' => $eventType,
+                    'round_number' => null,
+                    'subject' => $empSubject,
+                    'body_summary' => $note ?: ($resp === 'accepted' ? 'Ứng viên xác nhận nhận việc (Offer)' : 'Ứng viên từ chối Offer'),
+                    'status' => 'sent',
+                    'error_message' => null,
+                    'sent_at' => now(),
+                ]);
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('Không gửi được Gmail phản hồi Offer tới NTD: ' . $e->getMessage());
+            }
+        }
+
+        $msg = $resp === 'accepted'
+            ? 'Chúc mừng! Bạn đã xác nhận nhận việc thành công. Nhà tuyển dụng đã nhận được thông báo!'
+            : 'Đã gửi phản hồi từ chối Thư mời nhận việc tới Nhà tuyển dụng.';
 
         return redirect()->back()->with('toastr', ['success' => $msg]);
     }
@@ -998,6 +1565,39 @@ class RecruitmentWorkflowController extends Controller
     }
 
     /**
+     * Xóa tất cả thông báo cho Ứng viên hoặc Nhà tuyển dụng
+     */
+    public function clearAllNotifications()
+    {
+        $user = Auth::user();
+        if (!$user) {
+            return redirect()->route('account.login');
+        }
+
+        if ($user->role === 'employer') {
+            DB::table('notifications_employer')
+                ->where('employer_id', $user->id)
+                ->delete();
+
+            DB::table('notifications')
+                ->where('notifiable_type', User::class)
+                ->where('notifiable_id', $user->id)
+                ->delete();
+        } else {
+            DB::table('notifications_user')
+                ->where('user_id', $user->id)
+                ->delete();
+
+            DB::table('notifications')
+                ->where('notifiable_type', User::class)
+                ->where('notifiable_id', $user->id)
+                ->delete();
+        }
+
+        return redirect()->back()->with('toastr', ['success' => 'Đã xóa tất cả thông báo!']);
+    }
+
+    /**
      * Công cụ Trắc nghiệm nghề nghiệp MBTI (16 câu hỏi + Lưu lịch sử `mbti_results`)
      */
     public function mbtiTest()
@@ -1034,7 +1634,7 @@ class RecruitmentWorkflowController extends Controller
     }
 
     /**
-     * Lưu kết quả MBTI vào `mbti_results` và gợi ý việc làm thật trên TopWork
+     * Lưu kết quả MBTI vào `mbti_results`, dùng AI phân tích theo danh mục ngành nghề động (`careers`) và chấm điểm việc làm phù hợp
      */
     public function mbtiSubmit(Request $request)
     {
@@ -1044,59 +1644,335 @@ class RecruitmentWorkflowController extends Controller
             'scores' => 'nullable|array',
             'careers' => 'nullable|array',
             'keywords' => 'nullable|array',
+            'save' => 'nullable|boolean',
         ]);
 
         $type = strtoupper(trim($request->mbti_type));
-        $careers = is_array($request->careers) ? $request->careers : [];
-        $keywords = is_array($request->keywords) ? $request->keywords : [];
+        $personalityName = trim((string) $request->personality_name);
+        $fallbackCareers = is_array($request->careers) ? $request->careers : [];
+        $fallbackKeywords = is_array($request->keywords) ? $request->keywords : [];
+        $scores = is_array($request->scores) ? $request->scores : [];
 
-        if (Auth::check()) {
-            \App\Models\MbtiResult::create([
-                'user_id' => Auth::id(),
-                'mbti_type' => $type,
-                'personality_name' => trim($request->personality_name),
-                'scores_json' => $request->scores ?: [],
-                'recommended_careers' => $careers,
-            ]);
-        }
+        $ePct = (int) ($scores['E'] ?? 50);
+        $iPct = (int) ($scores['I'] ?? 50);
+        $sPct = (int) ($scores['S'] ?? 50);
+        $nPct = (int) ($scores['N'] ?? 50);
+        $tPct = (int) ($scores['T'] ?? 50);
+        $fPct = (int) ($scores['F'] ?? 50);
+        $jPct = (int) ($scores['J'] ?? 50);
+        $pPct = (int) ($scores['P'] ?? 50);
 
-        // Tìm việc làm đang mở trên TopWork phù hợp với nhóm tính cách MBTI
-        $jobsQuery = Job::where('status', 1)->with(['jobType', 'career']);
-        if (!empty($keywords)) {
-            $jobsQuery->where(function ($q) use ($keywords) {
-                foreach ($keywords as $kw) {
-                    $kw = trim((string) $kw);
-                    if ($kw !== '') {
-                        $q->orWhere('title', 'like', "%{$kw}%")
-                          ->orWhere('keywords', 'like', "%{$kw}%")
-                          ->orWhereHas('career', fn($cq) => $cq->where('name', 'like', "%{$kw}%"));
+        // 1. Đọc toàn bộ danh mục ngành nghề đang hoạt động từ CSDL (`careers`) — tự động mở rộng khi thêm ngành/việc mới
+        $allCareers = \App\Models\Careers::where('status', 1)
+            ->withCount(['jobs as active_jobs_count' => fn($q) => $q->where('status', 1)])
+            ->orderBy('name', 'ASC')
+            ->get(['id', 'name']);
+        $careerById = $allCareers->keyBy('id');
+
+        // 2. Lấy hồ sơ CV đầy đủ nhất của ứng viên (ưu tiên CV mặc định có nội dung, tránh chọn nhầm bản nháp trống)
+        $userResume = Auth::check() ? Resume::bestForUser(Auth::id(), true) : null;
+        $cvContext = 'Chưa tạo CV trực tuyến trên hệ thống.';
+        if ($userResume) {
+            $skillsList = [];
+            if (is_array($userResume->skills_data)) {
+                foreach ($userResume->skills_data as $sk) {
+                    $skName = is_array($sk) ? ($sk['name'] ?? '') : (is_string($sk) ? $sk : '');
+                    if (trim($skName) !== '') {
+                        $skillsList[] = trim($skName);
                     }
                 }
+            }
+            $cvContext = 'Vị trí mục tiêu trong CV: ' . ($userResume->candidate_title ?: ($userResume->title ?: 'Chưa ghi'))
+                . (!empty($skillsList) ? ' | Kỹ năng hiện có: ' . implode(', ', array_slice($skillsList, 0, 8)) : '')
+                . (!empty($userResume->address) ? ' | Khu vực: ' . $userResume->address : '');
+        }
+
+        // 3. Gọi Google Gemini AI chọn ngành nghề thật từ bảng `careers` + phân tích cá nhân hóa theo 4 trục % & CV
+        $aiSource = 'engine';
+        $aiAnalysis = '';
+        $recommendedCareerIds = [];
+        $aiKeywords = [];
+
+        if ($allCareers->isNotEmpty()) {
+            try {
+                $gemini = app(\App\Services\GeminiService::class);
+                if ($gemini->isConfigured()) {
+                    $careerLines = $allCareers->map(fn($c) => "- ID {$c->id}: {$c->name} ({$c->active_jobs_count} tin đang mở)")->implode("\n");
+
+                    $systemInstruction = 'Bạn là chuyên gia tư vấn hướng nghiệp và tuyển dụng AI. Chỉ trả về đúng 1 đối tượng JSON hợp lệ (UTF-8), tuyệt đối không kèm giải thích ngoài JSON và không bọc dấu ```.';
+                    $cvRule = $userResume
+                        ? "1. BẮT BUỘC kết hợp cả tính cách {$type} lẫn hồ sơ CV thật của ứng viên ({$cvContext}): hãy chọn ít nhất 1-2 ngành giao thoa trực tiếp với chuyên môn CV này kết hợp cùng 1-2 ngành thế mạnh tính cách {$type}, và trong gạch đầu dòng thứ 3 phải nhắc trực tiếp tới nền tảng CV này."
+                        : "1. Chọn các ngành nghề sát nhất với 4 trục tính cách {$type} của ứng viên từ danh mục CSDL.";
+
+                    $prompt = "Hãy phân tích ứng viên vừa hoàn thành bài trắc nghiệm MBTI và chọn ngành nghề phù hợp nhất từ danh mục ngành nghề THỰC TẾ của hệ thống:\n"
+                        . "- Mã tính cách: {$type} ({$personalityName})\n"
+                        . "- Tỉ lệ 4 trục chi tiết: Hướng ngoại E={$ePct}% / Hướng nội I={$iPct}%; Thực tế S={$sPct}% / Trực giác N={$nPct}%; Lý trí T={$tPct}% / Cảm xúc F={$fPct}%; Nguyên tắc J={$jPct}% / Linh hoạt P={$pPct}%.\n"
+                        . "- Hồ sơ CV hiện tại của ứng viên: {$cvContext}\n"
+                        . "- Danh mục ngành nghề đang có trong CSDL hệ thống:\n{$careerLines}\n\n"
+                        . "Lưu ý quan trọng:\n"
+                        . "{$cvRule}\n"
+                        . "2. Trong trường `analysis`, TUYỆT ĐỐI KHÔNG viết mã số ID (như 'ID 13' hay '(ID 49)'), chỉ gọi bằng tên ngành nghề tiếng Việt tự nhiên.\n\n"
+                        . "Trả về JSON đúng cấu trúc sau:\n"
+                        . "{\n"
+                        . "  \"recommended_career_ids\": [2 đến 4 ID số nguyên lấy CHÍNH XÁC từ danh mục trên phù hợp nhất với MBTI và CV của ứng viên; ưu tiên các ngành phù hợp có tin đang mở (>0 tin) nếu sát năng lực],\n"
+                        . "  \"extra_keywords\": [\"3 đến 5 từ khóa vị trí/kỹ năng rộng bằng tiếng Việt hoặc tiếng Anh liên quan\"],\n"
+                        . "  \"analysis\": \"Phân tích cá nhân hóa tối đa 220 từ, đúng 3 gạch đầu dòng ngắn gọn (bắt đầu bằng ký tự •, cách nhau bằng \\n, không dùng **, không emoji, không viết mã ID):\\n• Phong cách làm việc thực tế: (dựa trên tỉ lệ % lệch ở 4 trục)\\n• Điểm mạnh & lưu ý khi phỏng vấn: (1 ưu thế nổi bật và 1 điểm cần lưu ý thực tế)\\n• Định hướng ngành nghề & gợi ý ứng tuyển: (nêu rõ sự kết hợp giữa tính cách MBTI, kỹ năng/vị trí trong CV nếu có, và các ngành nghề đã chọn ở trên)\"\n"
+                        . "}";
+
+                    $rawReply = $gemini->generateText($prompt, [], $systemInstruction, 14.0, true);
+                    if (!empty(trim((string) $rawReply))) {
+                        $cleaned = preg_replace('/^```(?:json)?\s*|\s*```$/m', '', trim((string) $rawReply));
+                        $parsed = json_decode($cleaned, true);
+                        if (!is_array($parsed)) {
+                            $startPos = strpos($cleaned, '{');
+                            $endPos = strrpos($cleaned, '}');
+                            if ($startPos !== false && $endPos !== false && $endPos > $startPos) {
+                                $parsed = json_decode(substr($cleaned, $startPos, $endPos - $startPos + 1), true);
+                            }
+                        }
+
+                        if (is_array($parsed)) {
+                            if (!empty($parsed['recommended_career_ids']) && is_array($parsed['recommended_career_ids'])) {
+                                foreach ($parsed['recommended_career_ids'] as $cid) {
+                                    $cidInt = (int) $cid;
+                                    if ($careerById->has($cidInt) && !in_array($cidInt, $recommendedCareerIds, true)) {
+                                        $recommendedCareerIds[] = $cidInt;
+                                    }
+                                    if (count($recommendedCareerIds) >= 4) {
+                                        break;
+                                    }
+                                }
+                            }
+                            if (!empty($parsed['extra_keywords']) && is_array($parsed['extra_keywords'])) {
+                                foreach ($parsed['extra_keywords'] as $kw) {
+                                    $kwStr = trim((string) $kw);
+                                    if ($kwStr !== '') {
+                                        $aiKeywords[] = $kwStr;
+                                    }
+                                    if (count($aiKeywords) >= 6) {
+                                        break;
+                                    }
+                                }
+                            }
+                            if (!empty($parsed['analysis']) && is_string($parsed['analysis'])) {
+                                $aiAnalysis = trim(str_replace('**', '', $parsed['analysis']));
+                                $aiSource = 'gemini';
+                            }
+                        }
+                    }
+                }
+            } catch (\Throwable $e) {
+            }
+        }
+
+        // 4. Cơ chế dự phòng chọn ngành động từ bảng `careers` nếu Gemini chưa trả về ID hợp lệ
+        $searchKeywords = array_values(array_unique(array_filter(array_map(
+            fn($k) => trim((string) $k),
+            array_merge($aiKeywords, $fallbackKeywords)
+        ))));
+
+        if (empty($recommendedCareerIds) && $allCareers->isNotEmpty()) {
+            $needles = array_merge($searchKeywords, $fallbackCareers);
+            $scoredCareers = [];
+            foreach ($allCareers as $c) {
+                $cNameLower = mb_strtolower((string) $c->name, 'UTF-8');
+                $hits = 0;
+                foreach ($needles as $nd) {
+                    $ndLower = mb_strtolower(trim((string) $nd), 'UTF-8');
+                    if ($ndLower !== '' && (str_contains($cNameLower, $ndLower) || str_contains($ndLower, $cNameLower))) {
+                        $hits++;
+                    }
+                }
+                if ($hits > 0) {
+                    $scoredCareers[] = [
+                        'id' => (int) $c->id,
+                        'hits' => $hits,
+                        'jobs' => (int) $c->active_jobs_count,
+                    ];
+                }
+            }
+            usort($scoredCareers, fn($a, $b) => ($b['jobs'] > 0 <=> $a['jobs'] > 0) ?: ($b['hits'] <=> $a['hits']) ?: ($b['jobs'] <=> $a['jobs']));
+            $recommendedCareerIds = array_slice(array_column($scoredCareers, 'id'), 0, 3);
+
+            // Nếu khớp tên ngành chưa đủ (vd: từ khóa "Lập trình/IT" vs tên ngành "CNTT - Phần mềm"), tự suy ra từ các việc làm khớp từ khóa
+            if (empty($recommendedCareerIds) && !empty($searchKeywords)) {
+                $derivedIds = Job::where('status', 1)
+                    ->whereNotNull('career_id')
+                    ->where(function ($q) use ($searchKeywords) {
+                        foreach ($searchKeywords as $kw) {
+                            $q->orWhere('title', 'like', "%{$kw}%")
+                              ->orWhere('keywords', 'like', "%{$kw}%");
+                        }
+                    })
+                    ->selectRaw('career_id, COUNT(*) as cnt')
+                    ->groupBy('career_id')
+                    ->orderByDesc('cnt')
+                    ->limit(3)
+                    ->pluck('career_id')
+                    ->map(fn($id) => (int) $id)
+                    ->filter(fn($id) => $careerById->has($id))
+                    ->values()
+                    ->all();
+                $recommendedCareerIds = $derivedIds;
+            }
+        }
+
+        // 5. Truy vấn TOÀN BỘ việc làm đang mở thuộc nhóm ngành đã chọn (không bị giới hạn ở danh sách từ khóa cứng)
+        $baseActiveQuery = fn() => Job::where('status', 1)
+            ->with(['jobType', 'career', 'user'])
+            ->orderByRaw("CASE WHEN expiration_date IS NOT NULL AND DATE(expiration_date) < CURDATE() THEN 1 ELSE 0 END ASC")
+            ->orderBy('isFeatured', 'DESC')
+            ->orderBy('created_at', 'DESC');
+
+        $usedCareerFilter = false;
+        $totalMatchedJobs = 0;
+        $candidateJobs = collect();
+
+        if (!empty($recommendedCareerIds)) {
+            $careerJobsQuery = $baseActiveQuery()->whereIn('career_id', $recommendedCareerIds);
+            $totalMatchedJobs = (clone $careerJobsQuery)->count();
+            if ($totalMatchedJobs > 0) {
+                $usedCareerFilter = true;
+                $candidateJobs = $careerJobsQuery->take($userResume ? 30 : 6)->get();
+            }
+        }
+
+        if ($candidateJobs->isEmpty() && !empty($searchKeywords)) {
+            $kwQuery = $baseActiveQuery()->where(function ($q) use ($searchKeywords) {
+                foreach ($searchKeywords as $kw) {
+                    $q->orWhere('title', 'like', "%{$kw}%")
+                      ->orWhere('keywords', 'like', "%{$kw}%")
+                      ->orWhereHas('career', fn($cq) => $cq->where('name', 'like', "%{$kw}%"));
+                }
+            });
+            $totalMatchedJobs = (clone $kwQuery)->count();
+            if ($totalMatchedJobs > 0) {
+                $candidateJobs = $kwQuery->take($userResume ? 30 : 6)->get();
+            }
+        }
+
+        if ($candidateJobs->isEmpty()) {
+            $candidateJobs = $baseActiveQuery()->take($userResume ? 15 : 6)->get();
+            $totalMatchedJobs = 0;
+        }
+
+        // 6. Nếu ứng viên đã đăng nhập & có CV, chấm điểm độ phù hợp thực tế (TalentMatchService) để xếp Top 6 chuẩn nhất
+        $today = \Illuminate\Support\Carbon::today();
+        $talentMatch = $userResume ? app(\App\Services\TalentMatchService::class) : null;
+
+        $rankedEntries = $candidateJobs->map(function ($job) use ($userResume, $talentMatch, $today) {
+            $isExpired = !empty($job->expiration_date)
+                && \Illuminate\Support\Carbon::parse($job->expiration_date)->startOfDay()->lt($today);
+            $matchScore = null;
+            $matchTier = null;
+            if ($userResume && $talentMatch) {
+                $res = $talentMatch->scoreResumeForJob($job, $userResume);
+                $matchScore = (int) ($res['score'] ?? 0);
+                $matchTier = $res['tier'] ?? 'low';
+            }
+            return [
+                'job' => $job,
+                'is_expired' => $isExpired,
+                'match_score' => $matchScore,
+                'match_tier' => $matchTier,
+            ];
+        });
+
+        if ($userResume) {
+            $rankedEntries = $rankedEntries->sort(function ($a, $b) {
+                return ($a['is_expired'] <=> $b['is_expired'])
+                    ?: (($b['match_score'] ?? 0) <=> ($a['match_score'] ?? 0))
+                    ?: ((int) ($b['job']->isFeatured ?? 0) <=> (int) ($a['job']->isFeatured ?? 0))
+                    ?: ((int) $b['job']->id <=> (int) $a['job']->id);
             });
         }
 
-        $matchedJobs = $jobsQuery->orderBy('isFeatured', 'DESC')->orderBy('created_at', 'DESC')->take(6)->get();
-        if ($matchedJobs->isEmpty()) {
-            $matchedJobs = Job::where('status', 1)->with(['jobType', 'career'])
-                ->orderBy('isFeatured', 'DESC')->orderBy('created_at', 'DESC')->take(4)->get();
-        }
+        $topEntries = $rankedEntries->take(6)->values();
 
-        $formatted = $matchedJobs->map(function ($job) {
+        $formatted = $topEntries->map(function ($entry) {
+            $job = $entry['job'];
             return [
                 'id' => $job->id,
                 'title' => $job->title,
-                'company_name' => $job->company_name ?: ($job->user?->company_name ?: 'Doanh nghiệp TopWork'),
+                'company_name' => $job->company_name ?: ($job->user?->company_name ?: 'Doanh nghiệp tuyển dụng'),
                 'salary' => $job->salary ?: 'Thỏa thuận',
                 'province' => $job->province ?: 'Toàn quốc',
                 'job_type' => $job->jobType?->name ?: 'Toàn thời gian',
+                'career_name' => $job->career?->name ?: '',
+                'match_score' => $entry['match_score'],
+                'match_tier' => $entry['match_tier'],
+                'is_expired' => $entry['is_expired'],
                 'url' => route('jobDetail', $job->id),
             ];
         })->values();
 
+        // 7. Chuẩn bị danh sách ngành nghề thật trong DB + link "Xem tất cả X việc làm phù hợp"
+        $matchedCareersPayload = collect($recommendedCareerIds)->map(function ($cid) use ($careerById) {
+            $c = $careerById->get($cid);
+            if (!$c) {
+                return null;
+            }
+            return [
+                'id' => (int) $c->id,
+                'name' => $c->name,
+                'jobs_count' => (int) ($c->active_jobs_count ?? 0),
+                'url' => route('jobs', ['career' => $c->id]),
+            ];
+        })->filter()->values();
+
+        if ($usedCareerFilter && count($recommendedCareerIds) === 1) {
+            $viewAllUrl = route('jobs', ['career' => $recommendedCareerIds[0]]);
+        } elseif ($usedCareerFilter && count($recommendedCareerIds) > 1) {
+            $viewAllUrl = route('jobs', ['careers' => implode(',', $recommendedCareerIds), 'mbti' => $type]);
+        } else {
+            $viewAllUrl = route('jobs');
+        }
+
+        $matchedCareerNames = $matchedCareersPayload->pluck('name')->all();
+
+        // 8. Lưu kết quả MBTI cho tài khoản đã đăng nhập (chỉ khi làm bài mới, tránh lưu trùng khi bấm "Xem lại kết quả")
+        $shouldSave = Auth::check() && $request->boolean('save', true);
+        if ($shouldSave) {
+            \App\Models\MbtiResult::create([
+                'user_id' => Auth::id(),
+                'mbti_type' => $type,
+                'personality_name' => $personalityName,
+                'scores_json' => $scores,
+                'recommended_careers' => !empty($matchedCareerNames) ? $matchedCareerNames : $fallbackCareers,
+            ]);
+        }
+
+        // 9. Phân tích dự phòng thông minh nếu không gọi được Gemini API
+        if ($aiAnalysis === '') {
+            $styleE = $ePct >= $iPct
+                ? "xu hướng chủ động giao tiếp và cộng tác nhóm (Hướng ngoại {$ePct}%)"
+                : "khả năng tập trung độc lập và tư duy chiều sâu (Hướng nội {$iPct}%)";
+            $styleTF = $tPct >= $fPct
+                ? "ra quyết định dựa trên dữ liệu và lập luận logic (Lý trí {$tPct}%)"
+                : "nhạy bén với con người, khách hàng và sự đồng cảm (Cảm xúc {$fPct}%)";
+            $styleJP = $jPct >= $pPct
+                ? "làm việc có kế hoạch, bám sát tiến độ (Nguyên tắc {$jPct}%)"
+                : "thích nghi nhanh và linh hoạt trước thay đổi (Linh hoạt {$pPct}%)";
+            $careerStr = !empty($matchedCareerNames)
+                ? implode(', ', $matchedCareerNames)
+                : (!empty($fallbackCareers) ? implode(', ', array_slice($fallbackCareers, 0, 3)) : 'các vị trí chuyên môn');
+            $jobTitlesSample = $topEntries->take(3)->map(fn($e) => $e['job']->title)->implode('; ');
+
+            $aiAnalysis = "• Phong cách làm việc thực tế: Với mã {$type} ({$personalityName}), bạn nổi bật với {$styleE}, kết hợp {$styleTF} và {$styleJP}.\n"
+                . "• Điểm mạnh & lưu ý khi phỏng vấn: Hãy chuẩn bị dẫn chứng cụ thể về dự án hoặc kết quả đã đạt được để thuyết phục nhà tuyển dụng; đồng thời chú trọng sự cân bằng giữa thế mạnh cá nhân và phối hợp liên phòng ban.\n"
+                . "• Định hướng ngành nghề & gợi ý ứng tuyển: Nhóm ngành phù hợp nhất trên hệ thống gồm {$careerStr}" . ($jobTitlesSample ? " — bạn có thể bắt đầu ứng tuyển từ các tin nổi bật như: {$jobTitlesSample}." : ".");
+        }
+
         return response()->json([
             'status' => true,
-            'saved' => Auth::check(),
+            'saved' => $shouldSave,
+            'has_cv' => $userResume !== null,
+            'matched_careers' => $matchedCareersPayload,
+            'total_matched_jobs' => $totalMatchedJobs,
+            'view_all_url' => $viewAllUrl,
             'jobs' => $formatted,
+            'ai_analysis' => $aiAnalysis,
+            'ai_source' => $aiSource,
         ]);
     }
 

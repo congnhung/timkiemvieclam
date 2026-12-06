@@ -66,8 +66,8 @@
             </div>
 
             <div class="mb-4">
-              <label class="form-label fw-semibold" for="status">Trạng thái tài khoản <span class="text-danger">*</span></label>
-              <select class="form-select @error('status') is-invalid @enderror" id="status" name="status" required>
+              <label class="form-label fw-semibold" for="user_status">Trạng thái tài khoản <span class="text-danger">*</span></label>
+              <select class="form-select @error('status') is-invalid @enderror" id="user_status" name="status" required>
                 <option {{ (int)$user->status === 1 ? 'selected' : '' }} value="1">Hoạt động (Cho phép đăng nhập)</option>
                 <option {{ (int)$user->status === 2 || (int)$user->status === 0 ? 'selected' : '' }} value="2">Đã khóa (Chặn đăng nhập)</option>
               </select>

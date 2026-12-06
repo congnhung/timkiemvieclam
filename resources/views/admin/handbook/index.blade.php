@@ -60,7 +60,7 @@
   .hb-title-link {
     color: #0f172a;
     font-weight: 600;
-    font-size: 14px;
+    font-size: 13.5px;
     text-decoration: none;
     line-height: 1.4;
     display: -webkit-box;
@@ -83,6 +83,7 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
+    white-space: nowrap;
   }
   .hb-badge-draft {
     background: #f1f5f9;
@@ -95,6 +96,7 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
+    white-space: nowrap;
   }
 </style>
 
@@ -212,13 +214,13 @@
       <table class="table table-hover align-middle mb-0" style="font-size: 13px;">
         <thead class="table-light">
           <tr>
-            <th style="width: 48px;" class="text-center">#</th>
-            <th style="width: 92px;">Ảnh đại diện</th>
+            <th style="width: 40px;" class="text-center">#</th>
+            <th style="width: 82px;">Ảnh</th>
             <th>Tiêu đề & Liên kết bài viết</th>
-            <th style="width: 175px;">Chuyên mục</th>
-            <th style="width: 125px;">Thời lượng</th>
-            <th style="width: 130px;" class="text-center">Trạng thái</th>
-            <th style="width: 145px;" class="text-center">Thao tác</th>
+            <th style="width: 1%;">Chuyên mục</th>
+            <th style="width: 1%;">Thời lượng</th>
+            <th style="width: 1%;" class="text-center">Trạng thái</th>
+            <th style="width: 1%;" class="text-center">Thao tác</th>
           </tr>
         </thead>
         <tbody>
@@ -242,7 +244,7 @@
                 <a href="{{ route('admin.handbook.edit', $item['slug']) }}" class="hb-title-link mb-1" title="{{ $item['title'] }}">
                   {{ $item['title'] }}
                 </a>
-                <div class="text-muted fs-12 text-truncate mb-1" style="max-width: 440px;">
+                <div class="text-muted fs-12 text-truncate mb-1" style="max-width: 310px;">
                   {{ $item['excerpt'] ?: $item['summary'] }}
                 </div>
                 <div class="d-flex flex-wrap align-items-center gap-2 fs-11 text-muted">
@@ -253,15 +255,15 @@
                   </a>
                 </div>
               </td>
-              <td>
-                <span class="badge bg-light text-dark border px-2.5 py-1 fw-medium">
+              <td class="text-nowrap">
+                <span class="badge bg-light text-dark border px-2 py-1 fw-medium">
                   {{ $item['category_name'] }}
                 </span>
               </td>
-              <td class="text-secondary fw-medium">
+              <td class="text-secondary fw-medium text-nowrap fs-12">
                 <i class="ti ti-clock me-1 text-muted"></i>{{ $item['read_time'] }}
               </td>
-              <td class="text-center">
+              <td class="text-center text-nowrap">
                 @if ((int) ($item['status'] ?? 1) === 1)
                   <span class="hb-badge-active">
                     <i class="ti ti-point-filled"></i> Xuất bản

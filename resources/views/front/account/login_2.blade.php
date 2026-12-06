@@ -37,7 +37,7 @@
                     </div>
                 @endif
                 <div class="socials-row">
-                    <a href="{{ route('google-auth') }}" title="Use Github">
+                    <a href="{{ route('google-auth') }}" title="Đăng nhập bằng Google">
                         <img src="{{ asset('assets/user/images/login/google.png') }}" alt="Google">
                         Đăng nhập bằng Google
                     </a>

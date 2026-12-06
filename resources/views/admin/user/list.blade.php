@@ -3,7 +3,7 @@
   <div class="page-title-head d-flex align-items-sm-center flex-sm-row flex-column gap-2 mb-3">
     <div class="flex-grow-1">
       <h4 class="fs-18 fw-semibold mb-1">Quản lý ứng viên</h4>
-      <p class="text-muted fs-12 mb-0">Theo dõi, phân quyền và quản lý trạng thái tài khoản ứng viên trên hệ thống TopWork.</p>
+      <p class="text-muted fs-12 mb-0">Theo dõi, thêm mới, phân quyền và quản lý trạng thái tài khoản ứng viên trên hệ thống.</p>
     </div>
 
     <form action="{{ route('admin.user') }}" method="GET" class="row row-cols-lg-auto g-2 align-items-center">
@@ -60,9 +60,14 @@
       <div class="card">
         <div class="card-header border-bottom border-dashed d-flex align-items-center justify-content-between flex-wrap gap-2">
           <h4 class="header-title mb-0">Danh sách ứng viên</h4>
-          <a href="{{ route('admin.export.users', request()->query()) }}" class="btn btn-sm btn-outline-success fw-semibold">
-            <i class="ti ti-file-spreadsheet me-1"></i> Xuất Excel
-          </a>
+          <div class="d-flex align-items-center gap-2">
+            <button type="button" class="btn btn-sm btn-ap-emerald px-3 fw-semibold" data-bs-toggle="modal" data-bs-target="#createUserModal">
+              <i class="ti ti-user-plus me-1"></i> Thêm ứng viên
+            </button>
+            <a href="{{ route('admin.export.users', request()->query()) }}" class="btn btn-sm btn-outline-success fw-semibold">
+              <i class="ti ti-file-spreadsheet me-1"></i> Xuất Excel
+            </a>
+          </div>
         </div>
         <div class="card-body p-0">
           <div class="table-responsive">
@@ -150,4 +155,77 @@
       </div>
     </div>
   </div>
+
+  {{-- Modal Thêm ứng viên mới --}}
+  <div class="modal fade" id="createUserModal" tabindex="-1" aria-labelledby="createUserModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow-lg rounded-3">
+        <form action="{{ route('admin.store.user') }}" method="POST">
+          @csrf
+          <div class="modal-header border-bottom">
+            <h5 class="modal-title fw-bold" id="createUserModalLabel">
+              <i class="ti ti-user-plus text-success me-1"></i> Thêm ứng viên mới
+            </h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+          </div>
+          <div class="modal-body p-4">
+            @if ($errors->createUser->any())
+              <div class="alert alert-danger py-2 px-3 fs-12 mb-3">
+                <ul class="mb-0 ps-3">
+                  @foreach ($errors->createUser->all() as $err)
+                    <li>{{ $err }}</li>
+                  @endforeach
+                </ul>
+              </div>
+            @endif
+
+            <div class="mb-3">
+              <label class="form-label fw-semibold fs-13">Họ và tên <span class="text-danger">*</span></label>
+              <input type="text" name="fullname" class="form-control" placeholder="Nguyễn Văn A" value="{{ old('fullname') }}" required>
+            </div>
+            <div class="mb-3">
+              <label class="form-label fw-semibold fs-13">Email đăng nhập <span class="text-danger">*</span></label>
+              <input type="email" name="email" class="form-control" placeholder="ungvien@email.com" value="{{ old('email') }}" required>
+            </div>
+            <div class="mb-3">
+              <label class="form-label fw-semibold fs-13">Mật khẩu <span class="text-danger">*</span></label>
+              <input type="password" name="password" class="form-control" placeholder="Tối thiểu 6 ký tự" required>
+            </div>
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label class="form-label fw-semibold fs-13">Số điện thoại</label>
+                <input type="text" name="mobile" class="form-control" placeholder="09xxxxxxxx" value="{{ old('mobile') }}">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold fs-13">Trạng thái <span class="text-danger">*</span></label>
+                <select name="status" class="form-select">
+                  <option value="1" {{ old('status', '1') == '1' ? 'selected' : '' }}>Hoạt động</option>
+                  <option value="2" {{ old('status') == '2' ? 'selected' : '' }}>Đã khóa</option>
+                </select>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer border-top">
+            <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Hủy</button>
+            <button type="submit" class="btn btn-ap-emerald px-4">
+              <i class="ti ti-check me-1"></i> Tạo ứng viên
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+@endsection
+
+@section('customJs')
+  @if ($errors->createUser->any())
+    <script>
+      document.addEventListener('DOMContentLoaded', function () {
+        var el = document.getElementById('createUserModal');
+        if (el && window.bootstrap) {
+          new bootstrap.Modal(el).show();
+        }
+      });
+    </script>
+  @endif
 @endsection

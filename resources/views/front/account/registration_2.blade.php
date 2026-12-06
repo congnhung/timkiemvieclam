@@ -36,7 +36,37 @@
                     </button>
                 </div>
 
-                <form class="my-form" name="registrationForm" id="registrationForm" autocomplete="off">
+                @php
+                    $gDraft = $googleDraft ?? session('google_employer_draft');
+                    $hasGoogleDraft = is_array($gDraft) && !empty($gDraft['email']);
+                @endphp
+
+                {{-- Khối đăng ký nhanh bằng Google cho Nhà tuyển dụng --}}
+                <div id="employerGoogleWrap" style="display: none; margin-bottom: 14px;">
+                    @if ($hasGoogleDraft)
+                        <div style="background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 10px; padding: 11px 14px; font-size: 13px; color: #065f46; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
+                            <div>
+                                <div style="font-weight: 700;">✓ Đã xác thực Google thành công</div>
+                                <div style="font-size: 12px; margin-top: 2px;">Gmail: <strong>{{ $gDraft['email'] }}</strong></div>
+                            </div>
+                            <a href="{{ route('account.employer.registration', ['clear_google' => 1]) }}"
+                               style="font-size: 12px; color: #047857; text-decoration: underline; font-weight: 600;">
+                                Đổi Gmail khác
+                            </a>
+                        </div>
+                    @else
+                        <a href="{{ route('google-auth', ['intent' => 'employer']) }}"
+                           style="display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; padding: 10px 14px; border: 1.5px solid #e2e8f0; border-radius: 10px; background: #ffffff; color: #0f172a; text-decoration: none; font-weight: 600; font-size: 13.5px; transition: all 0.15s ease;">
+                            <img src="{{ asset('assets/user/images/login/google.png') }}" alt="Google" style="width: 20px; height: 20px;">
+                            <span>Tiếp tục Nhà tuyển dụng bằng Google</span>
+                        </a>
+                        <div style="text-align: center; font-size: 12px; color: #64748b; margin-top: 8px;">
+                            Hoặc điền thủ công biểu mẫu bên dưới
+                        </div>
+                    @endif
+                </div>
+
+                <form class="my-form" name="registrationForm" id="registrationForm" autocomplete="off" enctype="multipart/form-data">
                     @csrf
                     <input type="hidden" name="role" id="roleInput" value="user">
 
@@ -48,6 +78,37 @@
                                    name="company_name" 
                                    id="company_name" 
                                    placeholder="Ví dụ: Công ty Cổ phần Công nghệ FPT">
+                            <p class="invalid-feedback"></p>
+                        </div>
+
+                        <div class="text-field">
+                            <label for="tax_code">Mã số thuế doanh nghiệp (MST) <span style="color: red">*</span></label>
+                            <input type="text" 
+                                   name="tax_code" 
+                                   id="tax_code" 
+                                   placeholder="Ví dụ: 0101234567 (10 số hoặc 13 số)">
+                            <p class="invalid-feedback"></p>
+                        </div>
+
+                        <div class="text-field">
+                            <label for="business_license_file">Ảnh Giấy phép kinh doanh (GPKD) <span style="color: red">*</span></label>
+                            <div style="font-size: 11.5px; color: #64748b; margin-bottom: 5px;">
+                                Tải lên tệp ảnh bản scan/chụp giấy phép (JPG, PNG, WebP hoặc PDF)
+                            </div>
+                            <input type="file" 
+                                   name="business_license_file" 
+                                   id="business_license_file" 
+                                   accept="image/*,.pdf" 
+                                   style="padding: 7px 10px; background: #fff; font-size: 13px;">
+                            <p class="invalid-feedback"></p>
+                        </div>
+
+                        <div class="text-field">
+                            <label for="business_license_url">Hoặc Link ảnh Giấy phép kinh doanh (nếu có)</label>
+                            <input type="url" 
+                                   name="business_license_url" 
+                                   id="business_license_url" 
+                                   placeholder="Ví dụ: https://example.com/anh-giay-phep-kd.jpg">
                             <p class="invalid-feedback"></p>
                         </div>
 
@@ -85,6 +146,7 @@
                         <input type="text" 
                                name="name" 
                                id="name" 
+                               value="{{ old('name', $hasGoogleDraft ? ($gDraft['fullname'] ?? '') : '') }}"
                                placeholder="Ví dụ: Nguyễn Văn A">
                         <p class="invalid-feedback"></p>
                     </div>
@@ -95,27 +157,31 @@
                                id="email" 
                                name="email" 
                                autocomplete="off" 
-                               value="{{ old('email') }}" 
+                               value="{{ old('email', $hasGoogleDraft ? ($gDraft['email'] ?? '') : '') }}" 
+                               {{ $hasGoogleDraft ? 'readonly' : '' }}
+                               style="{{ $hasGoogleDraft ? 'background: #f1f5f9; color: #0f172a; font-weight: 600; cursor: not-allowed;' : '' }}"
                                placeholder="Ví dụ: you@example.com">
                         <p class="invalid-feedback"></p>
                     </div>
 
-                    <div class="text-field">
-                        <label for="password">Mật khẩu <span style="color: red">*</span></label>
-                        <input id="password" 
-                               type="password" 
-                               name="password" 
-                               placeholder="Nhập mật khẩu...">
-                        <p class="invalid-feedback"></p>
-                    </div>
+                    <div id="passwordFieldsWrap" style="display: {{ $hasGoogleDraft ? 'none' : 'flex' }}; flex-direction: column; gap: 1.15rem;">
+                        <div class="text-field">
+                            <label for="password">Mật khẩu <span style="color: red">*</span></label>
+                            <input id="password" 
+                                   type="password" 
+                                   name="password" 
+                                   placeholder="Nhập mật khẩu...">
+                            <p class="invalid-feedback"></p>
+                        </div>
 
-                    <div class="text-field">
-                        <label for="confirm_password">Xác nhận mật khẩu <span style="color: red">*</span></label>
-                        <input id="confirm_password" 
-                               type="password" 
-                               name="confirm_password" 
-                               placeholder="Nhập lại mật khẩu...">
-                        <p class="invalid-feedback"></p>
+                        <div class="text-field">
+                            <label for="confirm_password">Xác nhận mật khẩu <span style="color: red">*</span></label>
+                            <input id="confirm_password" 
+                                   type="password" 
+                                   name="confirm_password" 
+                                   placeholder="Nhập lại mật khẩu...">
+                            <p class="invalid-feedback"></p>
+                        </div>
                     </div>
 
                     <button class="my-form__button" type="submit" id="submitBtn">
@@ -147,6 +213,14 @@
                     <div class="summary-row">
                         <span class="summary-label">Tên công ty:</span>
                         <strong class="summary-value" id="infoCompanyName">...</strong>
+                    </div>
+                    <div class="summary-row">
+                        <span class="summary-label">Mã số thuế:</span>
+                        <strong class="summary-value" id="infoTaxCode" style="font-family: monospace; color: #00b14f;">...</strong>
+                    </div>
+                    <div class="summary-row" id="infoLicenseRow">
+                        <span class="summary-label">Giấy phép KD:</span>
+                        <strong class="summary-value" id="infoLicense">...</strong>
                     </div>
                     <div class="summary-row">
                         <span class="summary-label">Người liên hệ:</span>
@@ -197,8 +271,18 @@
 
     <script>
         $(document).ready(function () {
+            const hasGoogleDraft = {{ $hasGoogleDraft ? 'true' : 'false' }};
             const urlParams = new URLSearchParams(window.location.search);
             const initialRole = '{{ $defaultRole ?? "" }}' || urlParams.get('role') || 'user';
+
+            @if (session()->has('toastr'))
+                if (typeof toastr !== 'undefined') {
+                    toastr.options = { closeButton: true, progressBar: true, positionClass: "toast-top-right", timeOut: "6000" };
+                    @foreach (session('toastr') as $type => $message)
+                        toastr.{{ $type }}(@json($message));
+                    @endforeach
+                }
+            @endif
 
             // Hàm chuyển đổi form giữa Ứng viên & Nhà tuyển dụng
             function setRole(role) {
@@ -207,14 +291,22 @@
 
                 if (role === 'employer') {
                     $('#tabEmployer').addClass('active');
+                    $('#employerGoogleWrap').slideDown(150);
                     $('#employerFields').slideDown(200);
+                    if (hasGoogleDraft) {
+                        $('#passwordFieldsWrap').hide();
+                        $('#email').prop('readonly', true);
+                    }
                     $('#formHeading').text('Đăng ký Nhà Tuyển Dụng');
                     $('#nameLabel').html('Họ và tên người đại diện <span style="color: red">*</span>');
                     $('#name').attr('placeholder', 'Ví dụ: Nguyễn Văn A (Trưởng phòng Tuyển dụng)');
                     $('#bannerTitle').html('Chào mừng Nhà tuyển dụng đến với <span style="color: red">TopWork</span>');
                 } else {
                     $('#tabUser').addClass('active');
+                    $('#employerGoogleWrap').slideUp(150);
                     $('#employerFields').slideUp(200);
+                    $('#passwordFieldsWrap').css('display', 'flex');
+                    $('#email').prop('readonly', false);
                     $('#formHeading').text('Đăng ký');
                     $('#nameLabel').html('Họ và tên <span style="color: red">*</span>');
                     $('#name').attr('placeholder', 'Ví dụ: Nguyễn Văn A');
@@ -238,16 +330,24 @@
                 const submitBtn = $('#submitBtn');
                 submitBtn.prop('disabled', true).text('Đang xử lý...');
 
+                const formData = new FormData(this);
+
                 $.ajax({
                     url: '{{ route("account.processRegistration") }}',
                     type: 'post',
-                    data: $('#registrationForm').serialize(),
+                    data: formData,
+                    processData: false,
+                    contentType: false,
                     dataType: 'json',
                     success: function (response) {
                         submitBtn.prop('disabled', false).text('Đăng ký');
 
                         // Xóa các lỗi cũ
-                        const allFields = ['name', 'email', 'password', 'confirm_password', 'company_name', 'mobile', 'location_detail', 'company_website'];
+                        const allFields = [
+                            'name', 'email', 'password', 'confirm_password', 
+                            'company_name', 'tax_code', 'business_license_file', 'business_license_url', 
+                            'mobile', 'location_detail', 'company_website'
+                        ];
                         allFields.forEach(function (field) {
                             $("#" + field).removeClass('is-invalid');
                             $("#" + field).closest('.text-field').find('.invalid-feedback').html('');
@@ -266,6 +366,18 @@
                                 const data = response.data || {};
                                 $('#reviewCompanyName').text(data.company_name || 'Doanh nghiệp');
                                 $('#infoCompanyName').text(data.company_name || '---');
+                                $('#infoTaxCode').text(data.tax_code || '---');
+                                
+                                if (data.business_license) {
+                                    const licUrl = (data.business_license.startsWith('http') || data.business_license.startsWith('/')) 
+                                        ? data.business_license 
+                                        : ('/' + data.business_license);
+                                    $('#infoLicense').html('<a href="' + licUrl + '" target="_blank" style="color: #00b14f; text-decoration: underline; font-weight: 600;"><i class="fa fa-file-image-o me-1"></i>Xem giấy phép đã tải</a>');
+                                    $('#infoLicenseRow').show();
+                                } else {
+                                    $('#infoLicenseRow').hide();
+                                }
+
                                 $('#infoFullname').text(data.fullname || '---');
                                 $('#infoEmail').text(data.email || '---');
                                 $('#infoMobile').text(data.mobile || '---');

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\admin;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
@@ -37,6 +38,48 @@ class UserController extends Controller
     $users = $query->latest()->paginate(10)->withQueryString();
 
     return view('admin.user.list', compact('users', 'allCount', 'activeCount', 'lockedCount'));
+  }
+
+  public function storeUser(Request $request)
+  {
+    $validator = Validator::make(
+      $request->all(),
+      [
+        'fullname' => 'required|min:2|max:200',
+        'email' => 'required|email|unique:users,email',
+        'password' => 'required|min:6|max:100',
+        'mobile' => ['nullable', 'regex:/^([0-9]{10})$/', 'starts_with:0'],
+        'status' => 'required|in:1,2',
+      ],
+      [
+        'fullname.required' => 'Vui lòng nhập họ và tên ứng viên.',
+        'fullname.min' => 'Họ và tên cần có ít nhất 2 ký tự.',
+        'email.required' => 'Vui lòng nhập địa chỉ email.',
+        'email.email' => 'Địa chỉ email không hợp lệ.',
+        'email.unique' => 'Email này đã tồn tại trên hệ thống.',
+        'password.required' => 'Vui lòng nhập mật khẩu.',
+        'password.min' => 'Mật khẩu phải có ít nhất 6 ký tự.',
+        'mobile.regex' => 'Số điện thoại phải gồm đúng 10 chữ số.',
+        'mobile.starts_with' => 'Số điện thoại phải bắt đầu bằng số 0.',
+        'status.required' => 'Vui lòng chọn trạng thái.',
+      ]
+    );
+
+    if ($validator->fails()) {
+      return redirect()->back()->withErrors($validator, 'createUser')->withInput();
+    }
+
+    $user = new User();
+    $user->fullname = trim($request->fullname);
+    $user->email = trim($request->email);
+    $user->password = Hash::make($request->password);
+    $user->mobile = $request->mobile ? trim($request->mobile) : null;
+    $user->role = 'user';
+    $user->status = (int) $request->status;
+    $user->save();
+
+    toastr()->success('Thêm tài khoản ứng viên mới thành công!', ' ');
+    return redirect()->route('admin.user');
   }
 
   public function editUser($id)

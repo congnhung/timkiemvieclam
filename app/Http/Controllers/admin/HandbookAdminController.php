@@ -5,7 +5,9 @@ namespace App\Http\Controllers\admin;
 use App\Http\Controllers\Controller;
 use App\Services\CareerHandbookService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 
 class HandbookAdminController extends Controller
 {
@@ -93,7 +95,7 @@ class HandbookAdminController extends Controller
             return redirect()->back()->withErrors($validator)->withInput();
         }
 
-        $this->handbookService->saveArticle($request->only([
+        $payload = $request->only([
             'title',
             'category',
             'image',
@@ -101,7 +103,10 @@ class HandbookAdminController extends Controller
             'excerpt',
             'content',
             'status',
-        ]));
+        ]);
+        $payload['image'] = $this->resolveImage($request);
+
+        $this->handbookService->saveArticle($payload);
 
         toastr()->success('Đã thêm bài viết cẩm nang mới thành công!', 'Thành công');
         return redirect()->route('admin.handbook.index');
@@ -147,7 +152,7 @@ class HandbookAdminController extends Controller
             return redirect()->back()->withErrors($validator)->withInput();
         }
 
-        $this->handbookService->saveArticle($request->only([
+        $payload = $request->only([
             'title',
             'category',
             'image',
@@ -155,7 +160,10 @@ class HandbookAdminController extends Controller
             'excerpt',
             'content',
             'status',
-        ]), (string) $slug);
+        ]);
+        $payload['image'] = $this->resolveImage($request, (string) ($existing['image'] ?? ''));
+
+        $this->handbookService->saveArticle($payload, (string) $slug);
 
         toastr()->success('Đã cập nhật bài viết cẩm nang thành công!', 'Thành công');
         return redirect()->route('admin.handbook.index');
@@ -177,6 +185,28 @@ class HandbookAdminController extends Controller
         return redirect()->route('admin.handbook.index');
     }
 
+    protected function resolveImage(Request $request, string $currentImage = ''): string
+    {
+        if ($request->hasFile('image_file')) {
+            $file = $request->file('image_file');
+            $dir = public_path('uploads/handbook');
+            if (!File::isDirectory($dir)) {
+                File::makeDirectory($dir, 0755, true);
+            }
+            $ext = strtolower($file->getClientOriginalExtension() ?: 'jpg');
+            $filename = 'hb_' . time() . '_' . Str::lower(Str::random(6)) . '.' . $ext;
+            $file->move($dir, $filename);
+            return '/uploads/handbook/' . $filename;
+        }
+
+        if ($request->boolean('remove_image')) {
+            return '';
+        }
+
+        $url = trim((string) $request->input('image', ''));
+        return $url !== '' ? $url : $currentImage;
+    }
+
     /**
      * Kiểm tra dữ liệu đầu vào bài viết
      */
@@ -185,13 +215,14 @@ class HandbookAdminController extends Controller
         return Validator::make(
             $request->all(),
             [
-                'title'     => 'required|string|max:255',
-                'category'  => 'required|string|in:cv_tips,interview,salary_law,career_growth,tech_trend',
-                'image'     => 'nullable|string|max:1000',
-                'read_time' => 'required|string|max:50',
-                'excerpt'   => 'required|string|max:1000',
-                'content'   => 'required|string',
-                'status'    => 'required|in:0,1',
+                'title'      => 'required|string|max:255',
+                'category'   => 'required|string|in:cv_tips,interview,salary_law,career_growth,tech_trend',
+                'image'      => 'nullable|string|max:1000',
+                'image_file' => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:5120',
+                'read_time'  => 'required|string|max:50',
+                'excerpt'    => 'required|string|max:1000',
+                'content'    => 'required|string',
+                'status'     => 'required|in:0,1',
             ],
             [
                 'title.required'     => 'Vui lòng nhập tiêu đề bài viết.',
@@ -199,6 +230,9 @@ class HandbookAdminController extends Controller
                 'category.required'  => 'Vui lòng chọn chuyên mục bài viết.',
                 'category.in'        => 'Chuyên mục đã chọn không hợp lệ.',
                 'image.max'          => 'Đường dẫn ảnh không được vượt quá 1000 ký tự.',
+                'image_file.image'   => 'Tệp tải lên phải là hình ảnh hợp lệ.',
+                'image_file.mimes'   => 'Chỉ hỗ trợ ảnh định dạng JPG, PNG, WEBP hoặc GIF.',
+                'image_file.max'     => 'Dung lượng ảnh đại diện tối đa là 5MB.',
                 'read_time.required' => 'Vui lòng nhập thời lượng đọc (VD: 5 phút đọc).',
                 'read_time.max'      => 'Thời lượng đọc không được vượt quá 50 ký tự.',
                 'excerpt.required'   => 'Vui lòng nhập đoạn tóm tắt ngắn (Excerpt) cho bài viết.',

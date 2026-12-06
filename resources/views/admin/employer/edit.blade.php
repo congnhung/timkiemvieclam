@@ -29,7 +29,7 @@
               </div>
             </div>
           @endif
-          <form class="needs-validation" method="POST" action="{{ route('admin.update.employer', $employer->id) }}">
+          <form class="needs-validation" method="POST" action="{{ route('admin.update.employer', $employer->id) }}" enctype="multipart/form-data">
             @csrf
             <div class="mb-3">
               <label class="form-label fw-semibold" for="company_name">Tên công ty / Doanh nghiệp</label>
@@ -40,6 +40,63 @@
                 placeholder="Ví dụ: Công ty Cổ phần TopWork">
               @if ($errors->has('company_name'))
                 <span class="invalid-feedback">{{ $errors->first('company_name') }}</span>
+              @endif
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label fw-semibold" for="tax_code">Mã số thuế doanh nghiệp (MST)</label>
+              <input type="text"
+                class="form-control font-monospace @error('tax_code') is-invalid @enderror"
+                name="tax_code" id="tax_code"
+                value="{{ $errors->has('tax_code') ? '' : old('tax_code', $employer->tax_code) }}"
+                placeholder="Ví dụ: 0101234567 (10 hoặc 13 số)">
+              @if ($errors->has('tax_code'))
+                <span class="invalid-feedback">{{ $errors->first('tax_code') }}</span>
+              @endif
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label fw-semibold d-block">Giấy phép kinh doanh (GPKD)</label>
+              @if(!empty($employer->business_license))
+                @php
+                  $licUrl = Str::startsWith($employer->business_license, 'http') ? $employer->business_license : asset($employer->business_license);
+                  $isPdf = Str::endsWith(strtolower($employer->business_license), '.pdf');
+                @endphp
+                <div class="p-2 border rounded bg-light mb-2 d-flex align-items-center gap-2">
+                  @if(!$isPdf)
+                    <a href="{{ $licUrl }}" target="_blank" title="Bấm vào để xem ảnh phóng to trong tab mới">
+                      <img src="{{ $licUrl }}" alt="GPKD" class="rounded border shadow-xs" style="height: 60px; max-width: 100px; object-fit: cover; cursor: pointer;">
+                    </a>
+                  @else
+                    <i class="ti ti-file-text fs-32 text-danger"></i>
+                  @endif
+                  <div class="flex-grow-1">
+                    <a href="{{ $licUrl }}" target="_blank" class="btn btn-xs btn-outline-primary fw-semibold py-1 px-2">
+                      <i class="ti ti-zoom-in me-1"></i> Nhấp xem ảnh / tài liệu
+                    </a>
+                    <div class="text-muted fs-11 mt-1">Nhấp vào để xem ảnh lớn</div>
+                  </div>
+                </div>
+              @else
+                <div class="alert alert-warning py-1.5 px-2 mb-2 fs-12 text-muted">
+                  <i class="ti ti-alert-triangle me-1 text-warning"></i> Doanh nghiệp chưa có ảnh/link Giấy phép kinh doanh.
+                </div>
+              @endif
+
+              <label class="form-label fs-12 text-muted mb-1" for="business_license_file">Tải tệp ảnh GPKD mới (nếu muốn thay thế):</label>
+              <input type="file" class="form-control form-control-sm @error('business_license_file') is-invalid @enderror" 
+                     name="business_license_file" id="business_license_file" accept="image/*,.pdf">
+              @if ($errors->has('business_license_file'))
+                <span class="invalid-feedback">{{ $errors->first('business_license_file') }}</span>
+              @endif
+
+              <label class="form-label fs-12 text-muted mt-2 mb-1" for="business_license_url">Hoặc link ảnh GPKD trực tuyến:</label>
+              <input type="url" class="form-control form-control-sm @error('business_license_url') is-invalid @enderror" 
+                     name="business_license_url" id="business_license_url" 
+                     value="{{ Str::startsWith($employer->business_license, 'http') ? $employer->business_license : '' }}"
+                     placeholder="https://example.com/anh-giay-phep.jpg">
+              @if ($errors->has('business_license_url'))
+                <span class="invalid-feedback">{{ $errors->first('business_license_url') }}</span>
               @endif
             </div>
 

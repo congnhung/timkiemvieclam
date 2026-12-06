@@ -41,6 +41,11 @@
               <a href="{{ route('company.detail', $job->user_id) }}" class="badge rounded-pill text-decoration-none" style="background: rgba(0, 177, 79, 0.12); color: #00873c; font-size: 11px; padding: 4px 10px; font-weight: 600;">
                 Xem trang công ty ➔
               </a>
+              @if (!empty($job->allow_no_cv))
+                <span class="badge rounded-pill" style="background: #ecfeff; color: #0e7490; border: 1px solid #a5f3fc; font-size: 11px; padding: 4px 10px; font-weight: 600;">
+                  <i class="fa fa-bolt me-1"></i>Ứng tuyển nhanh không cần CV
+                </span>
+              @endif
               @if (!empty($job->company_website))
                 <a href="{{ $job->company_website }}" target="_blank" class="small text-muted text-decoration-none" title="Website công ty">
                   <i class="fa fa-external-link"></i> Website
@@ -52,7 +57,7 @@
               @php
                 $daysLeft = null;
                 if ($job->expiration_date) {
-                    $daysLeft = \Carbon\Carbon::now()->diffInDays(\Carbon\Carbon::parse($job->expiration_date), false);
+                    $daysLeft = \Carbon\Carbon::today()->diffInDays(\Carbon\Carbon::parse($job->expiration_date)->startOfDay(), false);
                 }
               @endphp
 
@@ -153,15 +158,7 @@
 
             <div class="tw-metric-card">
               <div class="tw-metric-label">Kinh nghiệm</div>
-              <div class="tw-metric-value">
-                @if (empty($job->experience) || $job->experience == '0')
-                  Không yêu cầu
-                @elseif (is_numeric($job->experience))
-                  {{ $job->experience }} năm
-                @else
-                  {{ $job->experience }}
-                @endif
-              </div>
+              <div class="tw-metric-value">{{ $job->experience_label }}</div>
             </div>
 
             <div class="tw-metric-card">
@@ -180,77 +177,220 @@
             </div>
           </div>
 
-          <!-- AI CV MATCH SCORE CARD (TopCV Toppy AI Style) -->
-          @if (!empty($aiMatch))
-            <div class="tw-content-card mb-4" style="background: linear-gradient(135deg, #f0fdf4 0%, #ecfdf5 50%, #f0fdfa 100%); border: 1px solid #bbf7d0; box-shadow: 0 4px 15px rgba(0, 177, 79, 0.08);">
-              <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
-                <div class="d-flex align-items-center gap-3">
-                  <div style="width: 48px; height: 48px; border-radius: 12px; background: #00b14f; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 22px; flex-shrink: 0; box-shadow: 0 4px 10px rgba(0, 177, 79, 0.25);">
+          <!-- PHÂN TÍCH ĐỘ PHÙ HỢP BẰNG AI (ON-DEMAND AJAX) -->
+          @if (Auth::check() && Auth::user()->role === 'user')
+            @php
+              $hasInitialAi = !empty($aiMatch);
+              $initScore = (int) ($aiMatch['score'] ?? 0);
+            @endphp
+            <style>
+              #jobAiAnalysisCard {
+                font-family: 'Lexend', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+                background: linear-gradient(135deg, #f0fdf4 0%, #ecfdf5 60%, #f0fdfa 100%) !important;
+                border: 1px solid #bbf7d0 !important;
+                border-radius: 14px !important;
+                padding: 18px 20px !important;
+                box-shadow: 0 4px 16px rgba(0, 177, 79, 0.07) !important;
+              }
+              #jobAiAnalysisCard span,
+              #jobAiAnalysisCard strong,
+              #jobAiAnalysisCard p {
+                font-family: inherit !important;
+              }
+              #jobAiAnalysisCard span {
+                font-size: inherit !important;
+              }
+              #jobAiAnalysisCard .ai-card-title {
+                font-size: 15.5px !important;
+                font-weight: 700 !important;
+                line-height: 1.3 !important;
+                color: #0f172a !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                letter-spacing: -0.01em;
+              }
+              #jobAiAnalysisCard .ai-card-badge {
+                font-size: 11.5px !important;
+                font-weight: 600 !important;
+                line-height: 1.2 !important;
+                padding: 3px 10px !important;
+                border-radius: 999px !important;
+                background: #dcfce7 !important;
+                color: #15803d !important;
+                border: 1px solid #86efac !important;
+                white-space: nowrap;
+              }
+              #jobAiAnalysisCard .ai-card-sub {
+                font-size: 13px !important;
+                line-height: 1.45 !important;
+                color: #475569 !important;
+                margin: 5px 0 0 0 !important;
+              }
+              #jobAiAnalysisCard .ai-card-score {
+                font-size: 14px !important;
+                font-weight: 700 !important;
+                color: #009643 !important;
+              }
+              #jobAiAnalysisCard .ai-btn-primary,
+              #jobAiAnalysisCard .ai-btn-outline {
+                font-family: inherit !important;
+                font-size: 13px !important;
+                font-weight: 600 !important;
+                line-height: 1.25 !important;
+                height: 36px !important;
+                padding: 0 16px !important;
+                border-radius: 999px !important;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                gap: 6px;
+                white-space: nowrap;
+                transition: background 0.15s ease, transform 0.15s ease;
+              }
+              #jobAiAnalysisCard .ai-btn-primary {
+                background: #00b14f !important;
+                color: #ffffff !important;
+                border: 1px solid #00b14f !important;
+                box-shadow: 0 2px 8px rgba(0, 177, 79, 0.25) !important;
+              }
+              #jobAiAnalysisCard .ai-btn-primary:hover {
+                background: #009643 !important;
+                border-color: #009643 !important;
+                transform: translateY(-1px);
+              }
+              #jobAiAnalysisCard .ai-btn-outline {
+                background: #ffffff !important;
+                color: #047857 !important;
+                border: 1px solid #86efac !important;
+              }
+              #jobAiAnalysisCard .ai-btn-outline:hover {
+                background: #dcfce7 !important;
+              }
+              #jobAiAnalysisCard .ai-detail-quote {
+                font-size: 13px !important;
+                line-height: 1.65 !important;
+                color: #334155 !important;
+                margin-bottom: 14px !important;
+              }
+              #jobAiAnalysisCard .ai-detail-heading {
+                font-size: 13.5px !important;
+                font-weight: 700 !important;
+                line-height: 1.4 !important;
+                margin-bottom: 8px !important;
+                display: block;
+              }
+              #jobAiAnalysisCard .ai-detail-list {
+                padding-left: 18px !important;
+                margin: 0 !important;
+              }
+              #jobAiAnalysisCard .ai-detail-list li {
+                font-size: 13px !important;
+                font-weight: 400 !important;
+                line-height: 1.6 !important;
+                color: #334155 !important;
+                list-style-type: disc !important;
+                margin-bottom: 5px !important;
+              }
+              #jobAiAnalysisCard .ai-detail-list li:last-child {
+                margin-bottom: 0 !important;
+              }
+            </style>
+            <div class="tw-content-card mb-4" id="jobAiAnalysisCard">
+              <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3">
+                <div class="d-flex align-items-center gap-3" style="min-width: 0;">
+                  <div style="width: 44px; height: 44px; border-radius: 12px; background: #00b14f; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0; box-shadow: 0 3px 10px rgba(0, 177, 79, 0.25);">
                     ✨
                   </div>
-                  <div>
-                    <div class="d-flex align-items-center gap-2">
-                      <h5 class="fw-bold mb-0 text-dark" style="font-size: 15.5px;">TopWork AI Match Score</h5>
-                      <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-0.5" style="font-size: 11px;">
+                  <div style="min-width: 0;">
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                      <h5 class="ai-card-title">Phân tích độ phù hợp bằng AI</h5>
+                      <span id="jobAiLevelBadge" class="ai-card-badge {{ $hasInitialAi ? '' : 'd-none' }}">
                         {{ $aiMatch['data']['match_level'] ?? 'Phù hợp' }}
                       </span>
                     </div>
-                    <p class="text-muted small mb-0 mt-0.5" style="font-size: 12.5px;">
-                      Độ phù hợp giữa hồ sơ của bạn và công việc này: <strong class="text-success" style="font-size: 14.5px;">{{ $aiMatch['score'] }}%</strong>
+
+                    <p id="jobAiPromptText" class="ai-card-sub {{ $hasInitialAi ? 'd-none' : '' }}">
+                      @if (!empty($hasCandidateResume))
+                        Đối chiếu CV <strong class="text-dark">{{ $candidateResumeTitle }}</strong> với yêu cầu công việc này bằng AI.
+                      @else
+                        Tạo CV trực tuyến để AI phân tích điểm mạnh và mức độ phù hợp với công việc này.
+                      @endif
                     </p>
+
+                    <div id="jobAiScoreLine" class="d-flex flex-wrap align-items-center gap-2 mt-1 {{ $hasInitialAi ? '' : 'd-none' }}">
+                      <span class="ai-card-sub" style="margin: 0 !important;">
+                        Độ phù hợp hồ sơ: <strong id="jobAiScoreValue" class="ai-card-score">{{ $initScore }}%</strong>
+                      </span>
+                      <div id="jobAiProgressWrap" class="{{ $hasInitialAi ? '' : 'd-none' }}" style="width: 96px;">
+                        <div class="progress" style="height: 7px; border-radius: 999px; background: #dcfce7;">
+                          <div id="jobAiProgressBar" class="progress-bar" role="progressbar"
+                            style="width: {{ $initScore }}%; background: #00b14f; border-radius: 999px;"
+                            aria-valuenow="{{ $initScore }}" aria-valuemin="0" aria-valuemax="100"></div>
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 </div>
 
-                <div class="d-flex align-items-center gap-3">
-                  <div style="min-width: 130px;">
-                    <div class="progress" style="height: 9px; border-radius: 999px; background: #dcfce7;">
-                      <div class="progress-bar bg-success progress-bar-striped progress-bar-animated" role="progressbar" style="width: {{ $aiMatch['score'] }}%;" aria-valuenow="{{ $aiMatch['score'] }}" aria-valuemin="0" aria-valuemax="100"></div>
-                    </div>
-                  </div>
-                  <button type="button" class="btn btn-sm btn-outline-success fw-semibold text-nowrap rounded-pill px-3" style="font-size: 12px;" data-bs-toggle="collapse" data-bs-target="#aiMatchDetailsCollapse">
+                <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                  @if (!empty($hasCandidateResume))
+                    <button type="button" id="btnRunJobAiAnalysis" onclick="runJobAiAnalysis({{ $job->id }})" class="ai-btn-primary">
+                      <i class="fa fa-magic"></i>
+                      <span id="btnRunJobAiLabel">{{ $hasInitialAi ? 'Phân tích lại' : 'Phân tích bằng AI' }}</span>
+                    </button>
+                  @else
+                    <a href="{{ route('cv.builder') }}" class="ai-btn-primary text-decoration-none">
+                      <i class="fa fa-file-text-o"></i> Tạo CV để phân tích
+                    </a>
+                  @endif
+
+                  <button type="button" id="btnToggleJobAiDetails"
+                    class="ai-btn-outline {{ $hasInitialAi ? '' : 'd-none' }}"
+                    data-bs-toggle="collapse" data-bs-target="#aiMatchDetailsCollapse">
                     Xem chi tiết ▾
                   </button>
                 </div>
               </div>
 
+              <div id="jobAiLoadingBox" class="d-none pt-3 mt-3 border-top border-success-subtle">
+                <div class="d-flex align-items-center gap-2 text-success fw-medium" style="font-size: 13px;">
+                  <i class="fa fa-spinner fa-spin"></i>
+                  <span>AI đang đọc CV và phân tích mức độ phù hợp với vị trí này, vui lòng đợi vài giây...</span>
+                </div>
+              </div>
+
               <div class="collapse" id="aiMatchDetailsCollapse">
                 <div class="pt-3 mt-3 border-top border-success-subtle">
-                  @if (!empty($aiMatch['data']['summary']))
-                    <p class="text-dark small mb-3 fst-italic" style="font-size: 13px;">
-                      <i class="fa fa-quote-left text-muted me-1.5"></i>{{ $aiMatch['data']['summary'] }}
-                    </p>
-                  @endif
+                  <p id="jobAiSummaryText" class="ai-detail-quote mb-3 fst-italic {{ !empty($aiMatch['data']['summary']) ? '' : 'd-none' }}">
+                    <i class="fa fa-quote-left text-muted me-1"></i><span id="jobAiSummarySpan">{{ $aiMatch['data']['summary'] ?? '' }}</span>
+                  </p>
 
                   <div class="row g-3">
-                    @if (!empty($aiMatch['data']['strengths']))
-                      <div class="col-md-6">
-                        <div class="p-2.5 rounded-3 bg-white border border-success-subtle h-100">
-                          <strong class="text-success small mb-1.5 d-block" style="font-size: 12.5px;">
-                            Điểm mạnh của bạn:
-                          </strong>
-                          <ul class="mb-0 ps-3 small text-muted" style="font-size: 12px; line-height: 1.6;">
-                            @foreach ($aiMatch['data']['strengths'] as $st)
-                              <li>{{ $st }}</li>
-                            @endforeach
-                          </ul>
-                        </div>
+                    <div class="col-md-6">
+                      <div class="p-3 rounded-3 bg-white border border-success-subtle h-100">
+                        <strong class="ai-detail-heading text-success">
+                          Điểm mạnh nổi bật của bạn
+                        </strong>
+                        <ul id="jobAiStrengthsList" class="ai-detail-list">
+                          @foreach (($aiMatch['data']['strengths'] ?? []) as $st)
+                            <li>{{ $st }}</li>
+                          @endforeach
+                        </ul>
                       </div>
-                    @endif
+                    </div>
 
-                    @if (!empty($aiMatch['data']['missing_skills']))
-                      <div class="col-md-6">
-                        <div class="p-2.5 rounded-3 bg-white border border-warning-subtle h-100">
-                          <strong class="small mb-1.5 d-block" style="font-size: 12.5px; color: #d97706 !important;">
-                            Gợi ý trau dồi thêm:
-                          </strong>
-                          <ul class="mb-0 ps-3 small text-muted" style="font-size: 12px; line-height: 1.6;">
-                            @foreach ($aiMatch['data']['missing_skills'] as $ms)
-                              <li>{{ $ms }}</li>
-                            @endforeach
-                          </ul>
-                        </div>
+                    <div class="col-md-6">
+                      <div class="p-3 rounded-3 bg-white border border-warning-subtle h-100">
+                        <strong class="ai-detail-heading" style="color: #d97706 !important;">
+                          Gợi ý trau dồi / cần lưu ý
+                        </strong>
+                        <ul id="jobAiMissingList" class="ai-detail-list">
+                          @foreach (($aiMatch['data']['missing_skills'] ?? []) as $ms)
+                            <li>{{ $ms }}</li>
+                          @endforeach
+                        </ul>
                       </div>
-                    @endif
+                    </div>
                   </div>
                 </div>
               </div>
@@ -503,31 +643,49 @@
               <input type="hidden" name="id" value="{{ $job->id }}">
               @csrf
 
-              <div class="tw-form-group">
-                <label for="name">Họ và tên</label>
-                <input type="text" class="tw-input" id="name" name="name"
-                  value="{{ Auth::user()->fullname }}" readonly style="background-color: var(--c-gray-100);">
-              </div>
+              @php
+                $hasOnlineResumes = ($userResumes && $userResumes->isNotEmpty());
+                $allowNoCv = !empty($job->allow_no_cv);
+                $defaultCvMode = $hasOnlineResumes ? 'online' : ($allowNoCv ? 'quick' : 'upload');
+              @endphp
 
-              <div class="tw-form-group">
-                <label for="email">Email liên hệ</label>
-                <input type="email" class="tw-input" id="email" name="email"
-                  value="{{ Auth::user()->email }}" readonly style="background-color: var(--c-gray-100);">
-              </div>
+              <div id="section_readonly_account" style="{{ $defaultCvMode === 'quick' ? 'display: none;' : '' }}">
+                <div class="tw-form-group">
+                  <label for="name">Họ và tên</label>
+                  <input type="text" class="tw-input" id="name" name="name"
+                    value="{{ Auth::user()->fullname }}" readonly style="background-color: var(--c-gray-100);">
+                </div>
 
-              <div class="tw-form-group">
-                <label for="phone">Số điện thoại</label>
-                <input type="text" class="tw-input" id="phone" name="phone"
-                  value="{{ Auth::user()->mobile ?? 'Chưa cập nhật' }}" readonly style="background-color: var(--c-gray-100);">
+                <div class="tw-form-group">
+                  <label for="email">Email liên hệ</label>
+                  <input type="email" class="tw-input" id="email" name="email"
+                    value="{{ Auth::user()->email }}" readonly style="background-color: var(--c-gray-100);">
+                </div>
+
+                <div class="tw-form-group">
+                  <label for="phone">Số điện thoại</label>
+                  <input type="text" class="tw-input" id="phone" name="phone"
+                    value="{{ Auth::user()->mobile ?? 'Chưa cập nhật' }}" readonly style="background-color: var(--c-gray-100);">
+                </div>
               </div>
 
               <!-- CHỌN PHƯƠNG THỨC NỘP CV -->
               <div class="tw-form-group my-3 p-3 rounded" style="background: #f8fafc; border: 1px solid #e2e8f0;">
                 <label class="fw-bold d-block mb-2 text-dark" style="font-size: 13px;">Phương thức nộp hồ sơ <span class="text-danger">*</span></label>
-                <div class="d-flex gap-4">
+                <div class="d-flex flex-wrap gap-3">
+                  @if ($allowNoCv)
+                    <div class="form-check">
+                      <input class="form-check-input" type="radio" name="cv_type" id="cv_type_quick" value="quick"
+                        {{ $defaultCvMode === 'quick' ? 'checked' : '' }}
+                        onchange="toggleCvType('quick')">
+                      <label class="form-check-label fw-semibold" for="cv_type_quick" style="font-size: 13px; cursor: pointer; color: #0e7490;">
+                        <i class="fa fa-bolt me-1"></i> Ứng tuyển nhanh (Không cần CV)
+                      </label>
+                    </div>
+                  @endif
                   <div class="form-check">
                     <input class="form-check-input" type="radio" name="cv_type" id="cv_type_online" value="online" 
-                      {{ ($userResumes && $userResumes->isNotEmpty()) ? 'checked' : '' }}
+                      {{ $defaultCvMode === 'online' ? 'checked' : '' }}
                       onchange="toggleCvType('online')">
                     <label class="form-check-label fw-semibold text-dark" for="cv_type_online" style="font-size: 13px; cursor: pointer;">
                       <i class="fa fa-id-card-o text-success me-1"></i> Sử dụng CV Online
@@ -535,7 +693,7 @@
                   </div>
                   <div class="form-check">
                     <input class="form-check-input" type="radio" name="cv_type" id="cv_type_upload" value="upload" 
-                      {{ (!$userResumes || $userResumes->isEmpty()) ? 'checked' : '' }}
+                      {{ $defaultCvMode === 'upload' ? 'checked' : '' }}
                       onchange="toggleCvType('upload')">
                     <label class="form-check-label fw-semibold text-dark" for="cv_type_upload" style="font-size: 13px; cursor: pointer;">
                       <i class="fa fa-upload text-primary me-1"></i> Tải file từ máy tính
@@ -544,9 +702,53 @@
                 </div>
               </div>
 
+              <!-- KHỐI ỨNG TUYỂN NHANH KHÔNG CẦN CV -->
+              @if ($allowNoCv)
+                <div id="section_cv_quick" style="{{ $defaultCvMode === 'quick' ? '' : 'display: none;' }}">
+                  <div class="p-3 rounded-3 mb-3" style="background: #ecfeff; border: 1px solid #a5f3fc;">
+                    <div class="small fw-semibold mb-2" style="color: #0e7490;">
+                      <i class="fa fa-bolt me-1"></i> Ứng tuyển trong 30 giây — không cần đính kèm file CV! Nhà tuyển dụng sẽ liên hệ trực tiếp qua SĐT bạn cung cấp.
+                    </div>
+                    <div class="row g-2.5">
+                      <div class="col-md-6">
+                        <label for="quick_fullname" class="form-label small fw-semibold text-dark mb-1">Họ và tên <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control form-control-sm" id="quick_fullname" name="quick_fullname"
+                          value="{{ Auth::user()->fullname }}" placeholder="Nhập họ tên của bạn" style="font-size: 13px;">
+                      </div>
+                      <div class="col-md-6">
+                        <label for="quick_phone" class="form-label small fw-semibold text-dark mb-1">Số điện thoại liên hệ <span class="text-danger">*</span></label>
+                        <input type="tel" class="form-control form-control-sm" id="quick_phone" name="quick_phone"
+                          value="{{ Auth::user()->mobile ?? '' }}" placeholder="VD: 0987654321" style="font-size: 13px;">
+                        <div class="invalid-feedback" id="quick-phone-error"></div>
+                      </div>
+                      <div class="col-md-6">
+                        <label for="quick_experience" class="form-label small fw-semibold text-dark mb-1">Kinh nghiệm làm việc</label>
+                        <select class="form-select form-select-sm" id="quick_experience" name="quick_experience" style="font-size: 13px;">
+                          <option value="Chưa có kinh nghiệm">Chưa có kinh nghiệm</option>
+                          <option value="Dưới 1 năm">Dưới 1 năm</option>
+                          <option value="1 - 2 năm">1 - 2 năm</option>
+                          <option value="2 - 5 năm">2 - 5 năm</option>
+                          <option value="Trên 5 năm">Trên 5 năm</option>
+                        </select>
+                      </div>
+                      <div class="col-md-6">
+                        <label for="quick_province" class="form-label small fw-semibold text-dark mb-1">Khu vực hiện tại</label>
+                        <input type="text" class="form-control form-control-sm" id="quick_province" name="quick_province"
+                          value="{{ Auth::user()->province ?? '' }}" placeholder="VD: Hà Nội, TP. Hồ Chí Minh..." style="font-size: 13px;">
+                      </div>
+                      <div class="col-12">
+                        <label for="quick_summary" class="form-label small fw-semibold text-dark mb-1">Tóm tắt kinh nghiệm / lợi thế (Không bắt buộc)</label>
+                        <textarea class="form-control form-control-sm" id="quick_summary" name="quick_summary" rows="2"
+                          placeholder="VD: Đã làm bán hàng 1 năm, giao tiếp tốt, có thể đi làm ngay..." style="font-size: 13px;"></textarea>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              @endif
+
               <!-- KHỐI CHỌN CV ONLINE -->
-              <div id="section_cv_online" style="{{ ($userResumes && $userResumes->isNotEmpty()) ? '' : 'display: none;' }}">
-                @if ($userResumes && $userResumes->isNotEmpty())
+              <div id="section_cv_online" style="{{ $defaultCvMode === 'online' ? '' : 'display: none;' }}">
+                @if ($hasOnlineResumes)
                   <div class="tw-form-group mb-3">
                     <label for="resume_id" class="small fw-semibold mb-1">Chọn CV đã tạo trên hệ thống:</label>
                     <select class="form-select" id="resume_id" name="resume_id" style="font-size: 13px;">
@@ -568,13 +770,13 @@
                 @else
                   <div class="p-3 bg-light rounded text-center small text-muted mb-3 border">
                     Bạn chưa có CV Online nào trên hệ thống.<br>
-                    <a href="{{ route('cv.builder') }}" target="_blank" style="color: #00b14f; font-weight: 600;">Tạo CV Online ngay</a> hoặc chuyển sang tab "Tải file từ máy tính".
+                    <a href="{{ route('cv.builder') }}" target="_blank" style="color: #00b14f; font-weight: 600;">Tạo CV Online ngay</a> hoặc chọn phương thức khác ở trên.
                   </div>
                 @endif
               </div>
 
               <!-- KHỐI TẢI FILE CV -->
-              <div id="section_cv_upload" style="{{ (!$userResumes || $userResumes->isEmpty()) ? '' : 'display: none;' }}">
+              <div id="section_cv_upload" style="{{ $defaultCvMode === 'upload' ? '' : 'display: none;' }}">
                 <div class="tw-form-group mb-3">
                   <label for="cv" class="small fw-semibold mb-1">
                     Tải lên file CV <span class="text-danger">* (.pdf, .doc, .docx)</span>
@@ -709,10 +911,19 @@
   <script type="text/javascript">
     function toggleCvType(type) {
       if (type === 'online') {
+        $('#section_readonly_account').slideDown(150);
         $('#section_cv_online').slideDown(150);
         $('#section_cv_upload').slideUp(150);
-      } else {
+        $('#section_cv_quick').slideUp(150);
+      } else if (type === 'quick') {
+        $('#section_readonly_account').slideUp(150);
         $('#section_cv_online').slideUp(150);
+        $('#section_cv_upload').slideUp(150);
+        $('#section_cv_quick').slideDown(150);
+      } else {
+        $('#section_readonly_account').slideDown(150);
+        $('#section_cv_online').slideUp(150);
+        $('#section_cv_quick').slideUp(150);
         $('#section_cv_upload').slideDown(150);
       }
     }
@@ -750,6 +961,23 @@
         } else {
           $('#cv').removeClass('is-invalid');
           $('#cv-error').text('');
+        }
+      } else if (cvType === 'quick') {
+        var qName = $.trim($('#quick_fullname').val());
+        var qPhone = $.trim($('#quick_phone').val());
+        if (!qName || qName.length < 2) {
+          toastr.warning('Vui lòng nhập họ và tên liên hệ.');
+          $('#quick_fullname').focus();
+          return;
+        }
+        if (!/^[0-9+\s().-]{9,15}$/.test(qPhone)) {
+          $('#quick_phone').addClass('is-invalid');
+          $('#quick-phone-error').text('Vui lòng nhập số điện thoại hợp lệ (9-15 chữ số).');
+          $('#quick_phone').focus();
+          return;
+        } else {
+          $('#quick_phone').removeClass('is-invalid');
+          $('#quick-phone-error').text('');
         }
       } else {
         var resumeId = $('#resume_id').val();
@@ -828,6 +1056,83 @@
         },
         error: function() {
           toastr.error("Có lỗi xảy ra, vui lòng thử lại.");
+        }
+      });
+    }
+
+    function runJobAiAnalysis(jobId) {
+      var $btn = $('#btnRunJobAiAnalysis');
+      var $loading = $('#jobAiLoadingBox');
+      if (!$btn.length) return;
+
+      $btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin me-1"></i> Đang phân tích...');
+      $loading.removeClass('d-none');
+
+      $.ajax({
+        url: '{{ url('/jobs/detail') }}/' + jobId + '/analyze-ai',
+        type: 'POST',
+        dataType: 'json',
+        data: { _token: '{{ csrf_token() }}' },
+        success: function(res) {
+          $loading.addClass('d-none');
+          $btn.prop('disabled', false).html('<i class="fa fa-magic me-1"></i> <span id="btnRunJobAiLabel">Phân tích lại</span>');
+
+          if (res.status && res.data) {
+            var score = parseInt(res.score, 10) || 0;
+            var d = res.data;
+
+            $('#jobAiPromptText').addClass('d-none');
+            $('#jobAiScoreLine').removeClass('d-none');
+            $('#jobAiScoreValue').text(score + '%');
+
+            $('#jobAiLevelBadge').text(d.match_level || 'Phù hợp').removeClass('d-none');
+
+            $('#jobAiProgressWrap').removeClass('d-none');
+            $('#jobAiProgressBar').css('width', score + '%').attr('aria-valuenow', score);
+            $('#btnToggleJobAiDetails').removeClass('d-none');
+
+            if (d.summary) {
+              $('#jobAiSummarySpan').text(d.summary);
+              $('#jobAiSummaryText').removeClass('d-none');
+            } else {
+              $('#jobAiSummaryText').addClass('d-none');
+            }
+
+            var renderList = function(selector, items, fallback) {
+              var arr = Array.isArray(items) && items.length ? items : [fallback];
+              var html = arr.map(function(item) {
+                var li = document.createElement('li');
+                li.textContent = item;
+                return li.outerHTML;
+              }).join('');
+              $(selector).html(html);
+            };
+
+            renderList('#jobAiStrengthsList', d.strengths, 'Hồ sơ có nền tảng phù hợp với yêu cầu chung.');
+            renderList('#jobAiMissingList', d.missing_skills, 'Không có kỹ năng thiếu đáng kể, bạn có thể tự tin ứng tuyển.');
+
+            // Tự động mở chi tiết ngay sau khi AI phân tích xong
+            var colEl = document.getElementById('aiMatchDetailsCollapse');
+            if (colEl && typeof bootstrap !== 'undefined') {
+              bootstrap.Collapse.getOrCreateInstance(colEl, { toggle: false }).show();
+            }
+
+            if (typeof toastr !== 'undefined') {
+              toastr.success('Đã hoàn tất phân tích độ phù hợp bằng AI (' + score + '%)!');
+            }
+          } else {
+            if (typeof toastr !== 'undefined') {
+              toastr.warning(res.message || 'Không thể phân tích lúc này.');
+            }
+          }
+        },
+        error: function(xhr) {
+          $loading.addClass('d-none');
+          $btn.prop('disabled', false).html('<i class="fa fa-magic me-1"></i> <span id="btnRunJobAiLabel">Phân tích bằng AI</span>');
+          var msg = (xhr.responseJSON && xhr.responseJSON.message) ? xhr.responseJSON.message : 'Không thể kết nối AI lúc này, vui lòng thử lại.';
+          if (typeof toastr !== 'undefined') {
+            toastr.error(msg);
+          }
         }
       });
     }

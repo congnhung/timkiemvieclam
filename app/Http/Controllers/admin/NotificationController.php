@@ -25,4 +25,13 @@ class NotificationController extends Controller
     }
     return redirect()->route('admin.job');
   }
+
+  public function clearAll()
+  {
+    if (auth()->check()) {
+      auth()->user()->notifications()->delete();
+    }
+    toastr()->success('Đã xóa tất cả thông báo hệ thống!', ' ');
+    return redirect()->back();
+  }
 }

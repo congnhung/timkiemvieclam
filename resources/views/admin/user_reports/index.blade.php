@@ -95,13 +95,13 @@
               <table class="table table-hover align-middle mb-0">
                 <thead class="table-light">
                   <tr>
-                    <th class="ps-3" style="width: 50px;">#</th>
-                    <th style="min-width: 220px;">Loại & Tiêu đề</th>
-                    <th style="min-width: 200px;">Người phản ánh</th>
-                    <th style="width: 110px;">Đính kèm</th>
-                    <th style="width: 140px;">Trạng thái</th>
-                    <th style="width: 140px;">Thời gian</th>
-                    <th class="text-end pe-3" style="width: 170px;">Thao tác</th>
+                    <th class="ps-3" style="width: 40px;">#</th>
+                    <th>Loại & Tiêu đề</th>
+                    <th>Người phản ánh</th>
+                    <th style="width: 1%;">Đính kèm</th>
+                    <th style="width: 1%;">Trạng thái</th>
+                    <th style="width: 1%;">Thời gian</th>
+                    <th class="text-end pe-3" style="width: 1%;">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -109,57 +109,57 @@
                     <tr>
                       <td class="ps-3 text-muted fs-12">{{ $reports->firstItem() + $idx }}</td>
                       <td>
-                        <div class="badge bg-info-subtle text-info border border-info-subtle mb-1 fs-11">
+                        <div class="badge bg-info-subtle text-info border border-info-subtle mb-1">
                           {{ $r->type_text }}
                         </div>
-                        <div class="fw-semibold text-dark fs-14 text-truncate" style="max-width: 320px;" title="{{ $r->title }}">
+                        <div class="fw-semibold text-dark fs-13 text-truncate" style="max-width: 240px;" title="{{ $r->title }}">
                           {{ $r->title }}
                         </div>
-                        <div class="text-muted fs-12 text-truncate" style="max-width: 320px;">
-                          {{ Str::limit($r->content, 70) }}
+                        <div class="text-muted fs-12 text-truncate" style="max-width: 240px;">
+                          {{ Str::limit($r->content, 65) }}
                         </div>
                       </td>
                       <td>
-                        <div class="fw-medium text-dark">{{ $r->reporter_name }}</div>
+                        <div class="fw-semibold text-dark fs-13">{{ $r->reporter_name }}</div>
                         @if ($r->reporter_email)
-                          <div class="text-muted fs-12"><i class="ti ti-mail me-1"></i>{{ $r->reporter_email }}</div>
+                          <div class="text-muted fs-12 text-nowrap"><i class="ti ti-mail me-1"></i>{{ $r->reporter_email }}</div>
                         @endif
                         @if ($r->reporter_phone)
-                          <div class="text-muted fs-12"><i class="ti ti-phone me-1"></i>{{ $r->reporter_phone }}</div>
+                          <div class="text-muted fs-12 text-nowrap"><i class="ti ti-phone me-1"></i>{{ $r->reporter_phone }}</div>
                         @endif
                         @if ($r->user_id)
-                          <span class="badge bg-success-subtle text-success fs-10 mt-1">Đã có tài khoản (ID: {{ $r->user_id }})</span>
+                          <span class="badge bg-success-subtle text-success mt-1">Đã có tài khoản (ID: {{ $r->user_id }})</span>
                         @endif
                       </td>
-                      <td>
+                      <td class="text-nowrap">
                         @if ($r->attachment)
-                          <a href="{{ asset($r->attachment) }}" target="_blank" class="btn btn-xs btn-outline-primary py-0.5 px-2 fs-11">
+                          <a href="{{ asset($r->attachment) }}" target="_blank" class="btn btn-sm btn-outline-primary py-1 px-2 text-nowrap">
                             <i class="ti ti-paperclip me-1"></i>Xem tệp
                           </a>
                         @else
                           <span class="text-muted fs-12">-</span>
                         @endif
                       </td>
-                      <td>
+                      <td class="text-nowrap">
                         {!! $r->status_badge !!}
                         @if ($r->resolved_by && $r->resolver)
                           <div class="text-muted fs-11 mt-1">Bởi: {{ $r->resolver->fullname ?: $r->resolver->name }}</div>
                         @endif
                       </td>
-                      <td class="fs-12 text-muted">
+                      <td class="fs-12 text-muted text-nowrap">
                         <div>{{ $r->created_at->format('d/m/Y') }}</div>
                         <div>{{ $r->created_at->format('H:i') }}</div>
                       </td>
-                      <td class="text-end pe-3">
-                        <div class="d-inline-flex gap-1">
-                          <button type="button" class="btn btn-sm btn-primary py-1 px-2.5 fs-12 btn-handle-report"
+                      <td class="text-end pe-3 text-nowrap">
+                        <div class="d-inline-flex align-items-center gap-1">
+                          <button type="button" class="btn btn-sm btn-primary py-1 px-2 text-nowrap btn-handle-report"
                             data-id="{{ $r->id }}" title="Xem chi tiết & Xử lý">
                             <i class="ti ti-edit me-1"></i>Xử lý
                           </button>
-                          <form action="{{ route('admin.userReports.destroy', $r->id) }}" method="POST" onsubmit="return confirm('Bạn có chắc chắn muốn xóa bản ghi phản ánh này?')">
+                          <form action="{{ route('admin.userReports.destroy', $r->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Bạn có chắc chắn muốn xóa bản ghi phản ánh này?')">
                             @csrf
                             @method('DELETE')
-                            <button type="submit" class="btn btn-sm btn-outline-danger py-1 px-2 fs-12" title="Xóa">
+                            <button type="submit" class="btn btn-sm btn-outline-danger py-1 px-2" title="Xóa">
                               <i class="ti ti-trash"></i>
                             </button>
                           </form>

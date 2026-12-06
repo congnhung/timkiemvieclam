@@ -77,9 +77,8 @@
             <i class="ti ti-file-spreadsheet me-1"></i> Xuất Excel
           </a>
         </div>
-      </div>
-      <div class="card-body">
-        <div class="table-responsive-sm">
+        <div class="card-body p-0">
+          <div class="table-responsive">
           @if ($jobs->isNotEmpty())
             <table class="table table-striped align-middle mb-0">
               <thead>
@@ -149,8 +148,8 @@
             </div>
           @endif
         </div> <!-- end table-responsive-->
-      </div> <!-- end card body-->
-    </div> <!-- end card -->
-  </div><!-- end col-->
+        </div> <!-- end card body-->
+      </div> <!-- end card -->
+    </div><!-- end col-->
   </div>
 @endsection

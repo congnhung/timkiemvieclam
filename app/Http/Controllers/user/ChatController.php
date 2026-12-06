@@ -88,9 +88,9 @@ class ChatController extends Controller
     }
 
     /**
-     * Lấy danh sách tin nhắn của 1 cuộc hội thoại
+     * Lấy danh sách tin nhắn của 1 cuộc hội thoại (hỗ trợ ?after_id= để đồng bộ tức thì siêu nhẹ)
      */
-    public function getMessages($conversationId)
+    public function getMessages(Request $request, $conversationId)
     {
         $conversation = Conversation::with(['job', 'user', 'employer'])->find($conversationId);
 
@@ -102,35 +102,53 @@ class ChatController extends Controller
             return response()->json(['status' => false, 'message' => 'Bạn không có quyền xem cuộc trò chuyện này.'], 403);
         }
 
-        // Đánh dấu đã đọc các tin nhắn gửi cho tôi
-        Message::where('conversation_id', $conversationId)
-            ->where('receiver_id', Auth::id())
-            ->where('is_read', false)
-            ->update(['is_read' => true]);
+        $afterId = max(0, (int) $request->query('after_id', 0));
 
-        $messages = Message::where('conversation_id', $conversationId)
+        // Chỉ truy vấn tin mới khi poll bằng after_id (nhẹ & nhanh tức thì)
+        $msgQuery = Message::where('conversation_id', $conversationId)
             ->with(['sender'])
-            ->orderBy('created_at', 'asc')
-            ->get()
-            ->map(function ($msg) {
-                return [
-                    'id' => $msg->id,
-                    'sender_id' => $msg->sender_id,
-                    'sender_name' => $msg->sender->fullname ?? 'Người dùng',
-                    'sender_avatar' => !empty($msg->sender->image)
-                        ? asset('assets/user/profile_picture/thumb/' . $msg->sender->image)
-                        : asset('assets/user/images/avatar7.png'),
-                    'message' => $msg->message,
-                    'is_me' => $msg->sender_id == Auth::id(),
-                    'created_at' => $msg->created_at->format('H:i - d/m/Y'),
-                    'created_at_human' => $msg->created_at->diffForHumans(),
-                ];
-            });
+            ->orderBy('id', 'asc');
+        if ($afterId > 0) {
+            $msgQuery->where('id', '>', $afterId);
+        }
+        $rawMessages = $msgQuery->get();
+
+        // Chỉ cập nhật is_read khi lần đầu mở hoặc thực sự có tin mới từ đối phương
+        if ($afterId === 0 || $rawMessages->contains(fn($m) => $m->receiver_id == Auth::id() && !$m->is_read)) {
+            Message::where('conversation_id', $conversationId)
+                ->where('receiver_id', Auth::id())
+                ->where('is_read', false)
+                ->update(['is_read' => true]);
+        }
+
+        $messages = $rawMessages->map(function ($msg) {
+            return [
+                'id' => $msg->id,
+                'sender_id' => $msg->sender_id,
+                'sender_name' => $msg->sender->fullname ?? 'Người dùng',
+                'sender_avatar' => !empty($msg->sender->image)
+                    ? asset('assets/user/profile_picture/thumb/' . $msg->sender->image)
+                    : asset('assets/user/images/avatar7.png'),
+                'message' => $msg->message,
+                'is_me' => $msg->sender_id == Auth::id(),
+                'created_at' => $msg->created_at->format('H:i - d/m/Y'),
+                'created_at_human' => $msg->created_at->diffForHumans(),
+            ];
+        })->values();
+
+        if ($afterId > 0) {
+            return response()->json([
+                'status' => true,
+                'incremental' => true,
+                'messages' => $messages,
+            ]);
+        }
 
         $other = $conversation->getOtherParticipant(Auth::id());
 
         return response()->json([
             'status' => true,
+            'incremental' => false,
             'conversation' => [
                 'id' => $conversation->id,
                 'job' => $conversation->job ? [

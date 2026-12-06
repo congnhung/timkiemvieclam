@@ -24,7 +24,7 @@
 
   <style>
     :root {
-      --emp-sidebar-w: 252px;
+      --emp-sidebar-w: 260px;
       --emp-topbar-h: 58px;
       --emp-navy: #0f172a;
       --emp-brand: #00b14f;
@@ -73,6 +73,17 @@
     body.tw-emp-body .dropdown-item,
     body.tw-emp-body .badge {
       font-family: var(--emp-font) !important;
+    }
+
+    body.tw-emp-body .dropdown-menu .dropdown-item,
+    body.tw-emp-body .dropdown-menu button.dropdown-item,
+    body.tw-emp-body .dropdown-menu a.dropdown-item {
+      font-size: 13px !important;
+      font-weight: 500 !important;
+      line-height: 1.45 !important;
+      padding: 7px 14px !important;
+      display: flex;
+      align-items: center;
     }
 
     /* Fix legacy span { font-size: 1.25em } */
@@ -241,12 +252,13 @@
       left: 0;
       bottom: 0;
       width: var(--emp-sidebar-w);
-      background: var(--emp-navy);
-      color: #cbd5e1;
+      background: #ffffff;
+      color: #475569;
       z-index: 1040;
       display: flex;
       flex-direction: column;
-      border-right: 1px solid rgba(255, 255, 255, 0.06);
+      border-right: 1px solid #e2e8f0;
+      box-shadow: 2px 0 12px rgba(15, 23, 42, 0.04);
       transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
     }
 
@@ -256,7 +268,7 @@
       display: flex;
       align-items: center;
       gap: 10px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      border-bottom: 1px solid #e2e8f0;
       text-decoration: none !important;
       flex-shrink: 0;
     }
@@ -266,12 +278,13 @@
       border-radius: 8px;
       object-fit: cover;
       background: #fff;
+      border: 1px solid #e2e8f0;
     }
     .tw-emp-brand-title {
       font-family: 'Lexend', sans-serif !important;
       font-weight: 700 !important;
       font-size: 16px !important;
-      color: #ffffff;
+      color: #0f172a;
       line-height: 1.1;
     }
     .tw-emp-brand-badge {
@@ -282,8 +295,9 @@
       letter-spacing: 0.5px;
       padding: 2px 6px;
       border-radius: 4px;
-      background: rgba(0, 177, 79, 0.22);
-      color: #4ade80;
+      background: #ecfdf5;
+      color: #059669;
+      border: 1px solid #a7f3d0;
       margin-top: 2px;
     }
 
@@ -291,8 +305,8 @@
       margin: 12px 12px 6px;
       padding: 10px 12px;
       border-radius: 10px;
-      background: rgba(255, 255, 255, 0.04);
-      border: 1px solid rgba(255, 255, 255, 0.07);
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
       display: flex;
       align-items: center;
       gap: 10px;
@@ -303,22 +317,23 @@
       border-radius: 8px;
       object-fit: contain;
       background: #ffffff;
+      border: 1px solid #e2e8f0;
       padding: 2px;
       flex-shrink: 0;
       cursor: pointer;
     }
     .tw-emp-company-name {
-      font-size: 12.5px !important;
+      font-size: 13.5px !important;
       font-weight: 600;
-      color: #f8fafc;
+      color: #0f172a;
       line-height: 1.3;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
     .tw-emp-company-verified {
-      font-size: 11px !important;
-      color: #4ade80;
+      font-size: 11.5px !important;
+      color: #059669;
       display: flex;
       align-items: center;
       gap: 4px;
@@ -331,15 +346,15 @@
       padding: 6px 10px 14px;
     }
     .tw-emp-nav-scroll::-webkit-scrollbar { width: 4px; }
-    .tw-emp-nav-scroll::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.12); border-radius: 4px; }
+    .tw-emp-nav-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
 
     .tw-emp-nav-section {
-      font-size: 10px !important;
+      font-size: 11px !important;
       font-weight: 600 !important;
       text-transform: uppercase;
       letter-spacing: 0.6px;
-      color: #64748b;
-      padding: 10px 10px 4px;
+      color: #94a3b8;
+      padding: 12px 10px 5px;
     }
     .tw-emp-nav-list {
       list-style: none;
@@ -352,66 +367,68 @@
     .tw-emp-nav-link {
       display: flex;
       align-items: center;
-      gap: 9px;
-      padding: 7.5px 10px;
-      border-radius: 8px;
-      color: #cbd5e1 !important;
-      font-size: 12.5px !important;
-      font-weight: 400 !important;
+      gap: 10px;
+      padding: 8.5px 11px;
+      border-radius: 9px;
+      color: #475569 !important;
+      font-size: 13.5px !important;
+      font-weight: 500 !important;
       text-decoration: none !important;
       white-space: nowrap;
       transition: all 0.15s ease;
     }
     .tw-emp-nav-link > span:first-of-type {
-      font-size: 12.5px !important;
+      font-size: 13.5px !important;
       overflow: hidden;
       text-overflow: ellipsis;
     }
     .tw-emp-nav-link i.tw-nav-ic {
-      width: 16px;
+      width: 18px;
       text-align: center;
-      font-size: 14px !important;
-      color: #94a3b8;
+      font-size: 15px !important;
+      color: #64748b;
       flex-shrink: 0;
     }
     .tw-emp-nav-link:hover {
-      background: rgba(255, 255, 255, 0.06);
-      color: #ffffff !important;
+      background: #f1f5f9;
+      color: #0f172a !important;
     }
     .tw-emp-nav-link:hover i.tw-nav-ic {
-      color: #4ade80;
+      color: #059669;
     }
     .tw-emp-nav-link.active {
-      background: rgba(0, 177, 79, 0.16);
-      color: #4ade80 !important;
+      background: #ecfdf5;
+      color: #047857 !important;
       font-weight: 600 !important;
-      box-shadow: inset 3px 0 0 #00b14f;
+      box-shadow: inset 3.5px 0 0 #00b14f;
     }
     .tw-emp-nav-link.active i.tw-nav-ic {
-      color: #4ade80;
+      color: #059669;
     }
     .tw-emp-pill-count {
       margin-left: auto;
-      font-size: 10.5px !important;
+      font-size: 11.5px !important;
       font-weight: 600 !important;
-      padding: 1px 7px;
+      padding: 2px 8px;
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.12);
-      color: #e2e8f0;
+      background: #f1f5f9;
+      color: #475569;
+      border: 1px solid #e2e8f0;
     }
     .tw-emp-pill-hot {
       margin-left: auto;
-      font-size: 10.5px !important;
+      font-size: 11.5px !important;
       font-weight: 700 !important;
-      padding: 1px 7px;
+      padding: 2px 8px;
       border-radius: 999px;
-      background: #ef4444;
-      color: #ffffff;
+      background: #fef2f2;
+      color: #dc2626;
+      border: 1px solid #fecaca;
     }
 
     .tw-emp-sidebar-footer {
       padding: 10px 12px;
-      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      border-top: 1px solid #e2e8f0;
       display: flex;
       flex-direction: column;
       gap: 4px;
@@ -539,6 +556,8 @@
     $navInvitedCount = 0;
     $navUnreadNotifCount = 0;
     $navUnreadMsgCount = 0;
+    $navPlanBadge = 'FREE';
+    $navPlanCode = 'free';
     if ($empId) {
       try {
         $navJobCount = \App\Models\Job::where('user_id', $empId)->count();
@@ -547,6 +566,9 @@
         $navInvitedCount = \App\Models\JobInvitation::where('employer_id', $empId)->count();
         $navUnreadNotifCount = \DB::table('notifications_employer')->where('employer_id', $empId)->where('is_read', false)->count();
         $navUnreadMsgCount = \App\Models\Message::where('receiver_id', $empId)->where('is_read', false)->count();
+        $navPlan = \App\Models\EmployerOrder::activePlanFor($empId);
+        $navPlanBadge = $navPlan['badge_label'] ?? 'FREE';
+        $navPlanCode = $navPlan['code'] ?? 'free';
       } catch (\Throwable $e) {}
     }
   @endphp
@@ -616,7 +638,7 @@
             <i class="fa fa-calendar-check-o tw-nav-ic"></i>
             <span>Lịch hẹn phỏng vấn</span>
             @if ($navInterviewCount > 0)
-              <span class="tw-emp-pill-count" style="background: rgba(56, 189, 248, 0.22); color: #38bdf8;">{{ $navInterviewCount }}</span>
+              <span class="tw-emp-pill-count" style="background: #e0f2fe; color: #0284c7; border-color: #bae6fd;">{{ $navInterviewCount }}</span>
             @endif
           </a>
         </li>
@@ -633,6 +655,16 @@
             @if ($navInvitedCount > 0)
               <span class="tw-emp-pill-count" id="sidebarInvitedBadge">{{ $navInvitedCount }}</span>
             @endif
+          </a>
+        </li>
+        <li>
+          <a href="{{ route('employer.billing') }}" class="tw-emp-nav-link {{ request()->routeIs('employer.billing*') ? 'active' : '' }}">
+            <i class="fa fa-diamond tw-nav-ic"></i>
+            <span>Gói dịch vụ</span>
+            <span class="tw-emp-pill-count"
+              style="background: {{ $navPlanCode === 'vip' ? '#fef3c7' : ($navPlanCode === 'pro' ? '#ecfdf5' : '#f1f5f9') }}; color: {{ $navPlanCode === 'vip' ? '#b45309' : ($navPlanCode === 'pro' ? '#047857' : '#475569') }}; border-color: {{ $navPlanCode === 'vip' ? '#fde68a' : ($navPlanCode === 'pro' ? '#a7f3d0' : '#e2e8f0') }};">
+              {{ $navPlanBadge }}
+            </span>
           </a>
         </li>
       </ul>
@@ -671,8 +703,8 @@
         <i class="fa fa-external-link tw-nav-ic"></i>
         <span>Xem trang công ty</span>
       </a>
-      <a href="{{ route('account.logout') }}" class="tw-emp-nav-link" style="color: #f87171 !important;">
-        <i class="fa fa-sign-out tw-nav-ic" style="color: #f87171;"></i>
+      <a href="{{ route('account.logout') }}" class="tw-emp-nav-link" style="color: #dc2626 !important;">
+        <i class="fa fa-sign-out tw-nav-ic" style="color: #dc2626;"></i>
         <span>Đăng xuất tài khoản</span>
       </a>
     </div>
@@ -759,9 +791,6 @@
     </div>
   </div>
 
-  @include('front.layouts.support_report_widget')
-  @include('front.layouts.chat_widget')
-
   <script src="{{ asset('assets/user/js/jquery-3.6.0.min.js') }}"></script>
   <script src="{{ asset('assets/user/js/select2.min.js') }}"></script>
   <script src="{{ asset('assets/user/js/sweetalert.js') }}"></script>
@@ -771,6 +800,8 @@
   <script src="{{ asset('assets/user/js/datepicker.js') }}"></script>
   <script src="{{ asset('assets/user/trumbowyg/trumbowyg.min.js') }}"></script>
   <script src="{{ asset('assets/user/js/toastr.min.js') }}"></script>
+
+  @include('front.layouts.chat_widget')
 
   @if (session()->has('toastr'))
     <script>
@@ -825,6 +856,7 @@
     });
   </script>
 
+  @include('partials.realtime_pusher')
   @yield('customJs')
 </body>
 

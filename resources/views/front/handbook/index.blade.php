@@ -2,6 +2,44 @@
 
 @section('main')
 <style>
+  .handbook-page {
+    font-size: 14px;
+    line-height: 1.55;
+  }
+  .handbook-page span {
+    font-size: inherit;
+  }
+  .handbook-page .fs-10 { font-size: 11px !important; }
+  .handbook-page .fs-11 { font-size: 12px !important; }
+  .handbook-page .fs-12 { font-size: 13px !important; }
+  .handbook-page .fs-13 { font-size: 14px !important; }
+  .handbook-page .fs-14 { font-size: 14.5px !important; }
+  .handbook-page .fs-16 { font-size: 18px !important; line-height: 1.35 !important; }
+  .handbook-page .bg-success-subtle { background-color: #ecfdf5 !important; }
+  .handbook-page .border-success-subtle { border-color: #a7f3d0 !important; }
+  .handbook-hero-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(16, 185, 129, 0.18);
+    color: #6ee7b7;
+    border: 1px solid rgba(110, 231, 183, 0.35);
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-size: 12px !important;
+    font-weight: 600;
+    margin-bottom: 12px;
+  }
+  .handbook-hero-icon {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    font-size: 13px !important;
+  }
   .handbook-hero {
     background: linear-gradient(135deg, #0f172a 0%, #1e293b 60%, #064e3b 100%);
     color: #ffffff;
@@ -71,15 +109,14 @@
   /* Category pills */
   .handbook-cats {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
-    overflow-x: auto;
-    padding: 18px 0 10px;
-    scrollbar-width: thin;
+    padding: 14px 0;
   }
   .handbook-cat-pill {
-    padding: 7px 15px;
+    padding: 7px 14px;
     border-radius: 999px;
-    font-size: 12.5px;
+    font-size: 13px;
     font-weight: 600;
     color: #475569;
     background: #ffffff;
@@ -128,17 +165,6 @@
     min-height: 190px;
     position: relative;
   }
-  .handbook-featured-banner::before {
-    content: '\f02d';
-    font-family: FontAwesome;
-    position: absolute;
-    right: 25px;
-    bottom: -15px;
-    font-size: 120px;
-    opacity: 0.12;
-    color: #ffffff;
-    pointer-events: none;
-  }
 
   /* Article Card Grid */
   .handbook-card {
@@ -185,7 +211,7 @@
     justify-content: space-between;
   }
   .handbook-card-title {
-    font-size: 14.5px;
+    font-size: 15px;
     font-weight: 700;
     line-height: 1.4;
     color: #0f172a;
@@ -201,9 +227,9 @@
     color: #00b14f;
   }
   .handbook-card-summary {
-    font-size: 12px;
+    font-size: 13px;
     color: #64748b;
-    line-height: 1.5;
+    line-height: 1.55;
     margin-bottom: 14px;
     display: -webkit-box;
     -webkit-line-clamp: 3;
@@ -211,7 +237,7 @@
     overflow: hidden;
   }
   .handbook-card-meta {
-    font-size: 11px;
+    font-size: 12px;
     color: #94a3b8;
     display: flex;
     align-items: center;
@@ -243,13 +269,14 @@
   }
 </style>
 
+<div class="handbook-page">
 {{-- 1. HERO BANNER CẨM NANG --}}
 <section class="handbook-hero">
   <div class="container">
     <div class="row align-items-center">
       <div class="col-lg-8">
-        <span class="badge bg-success bg-opacity-25 text-success border border-success border-opacity-50 px-2.5 py-1 mb-2 fs-11 fw-bold rounded-pill">
-          <i class="fa fa-bookmark me-1"></i> Kho tàng kiến thức nghề nghiệp TopWork
+        <span class="handbook-hero-pill">
+          Kho tàng kiến thức nghề nghiệp
         </span>
         <h1 class="handbook-hero-title">Cẩm Nang Nghề Nghiệp & Bí Quyết Tuyển Dụng</h1>
         <p class="handbook-hero-sub">
@@ -266,20 +293,14 @@
         </form>
       </div>
       <div class="col-lg-4 d-none d-lg-block text-end">
-        <div class="d-inline-flex flex-column gap-2 text-start p-3 rounded-3" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); max-width: 290px;">
-          <div class="d-flex align-items-center gap-2 text-white">
-            <span class="badge bg-success rounded-circle p-2"><i class="fa fa-check"></i></span>
-            <div>
-              <div class="fs-12 fw-bold">100% Kiến thức thực chiến</div>
-              <div class="fs-11 text-white-50">Cập nhật theo luật lao động mới nhất</div>
-            </div>
+        <div class="d-inline-flex flex-column gap-3 text-start p-3 rounded-3" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); max-width: 300px;">
+          <div class="text-white ps-2" style="border-left: 2.5px solid #10b981;">
+            <div class="fs-12 fw-bold">100% Kiến thức thực chiến</div>
+            <div class="fs-11 text-white-50">Cập nhật theo luật lao động mới nhất</div>
           </div>
-          <div class="d-flex align-items-center gap-2 text-white">
-            <span class="badge bg-primary rounded-circle p-2"><i class="fa fa-magic"></i></span>
-            <div>
-              <div class="fs-12 fw-bold">Tích hợp công cụ thông minh</div>
-              <div class="fs-11 text-white-50">Tạo CV AI & Tính điểm khớp nối</div>
-            </div>
+          <div class="text-white ps-2" style="border-left: 2.5px solid #38bdf8;">
+            <div class="fs-12 fw-bold">Tích hợp công cụ thông minh</div>
+            <div class="fs-11 text-white-50">Tạo CV AI & Tính điểm khớp nối</div>
           </div>
         </div>
       </div>
@@ -294,7 +315,6 @@
       @foreach($categories as $cat)
         <a href="{{ route('career.handbook', ['category' => $cat['id'], 'keyword' => $keyword]) }}" 
            class="handbook-cat-pill {{ $selectedCategory === $cat['id'] ? 'active' : '' }}">
-          <i class="fa {{ $cat['icon'] }}"></i>
           <span>{{ $cat['name'] }}</span>
         </a>
       @endforeach
@@ -326,13 +346,16 @@
         @if($selectedCategory === 'all' && empty($keyword) && $featuredArticle)
           <div class="handbook-featured-card">
             <div class="row g-0">
-              <div class="col-md-5 handbook-featured-banner">
+              <div class="col-md-5 handbook-featured-banner"
+                @if(!empty($featuredArticle['image']))
+                  style="background: linear-gradient(180deg, rgba(15,23,42,0.45) 0%, rgba(15,23,42,0.82) 100%), url('{{ $featuredArticle['image'] }}') center/cover no-repeat;"
+                @endif>
                 <span class="badge bg-warning text-dark fw-bold mb-2 align-self-start" style="font-size: 10.5px;">
-                  <i class="fa fa-star me-1"></i> {{ $featuredArticle['badge'] }}
+                  {{ $featuredArticle['badge'] }}
                 </span>
                 <h3 class="fs-16 fw-bold mb-2">{{ $featuredArticle['title'] }}</h3>
                 <div class="fs-11 text-white-50 mt-auto">
-                  <i class="fa fa-clock-o me-1"></i> {{ $featuredArticle['read_time'] }} &bull; <i class="fa fa-eye ms-2 me-1"></i> {{ number_format($featuredArticle['views']) }} lượt xem
+                  {{ $featuredArticle['read_time'] }} &bull; {{ number_format($featuredArticle['views']) }} lượt xem
                 </div>
               </div>
               <div class="col-md-7 p-3 p-md-4 d-flex flex-column justify-content-between">
@@ -346,17 +369,17 @@
                   <p class="fs-12 text-secondary mb-3" style="line-height: 1.6;">
                     {{ $featuredArticle['summary'] }}
                   </p>
-                  <ul class="list-unstyled mb-3 fs-11 text-dark">
+                  <ul class="list-unstyled mb-3 fs-12 text-dark">
                     @foreach(array_slice($featuredArticle['key_takeaways'], 0, 2) as $point)
-                      <li class="d-flex align-items-start gap-1.5 mb-1">
-                        <i class="fa fa-check-circle text-success mt-0.5"></i> <span>{{ $point }}</span>
+                      <li class="d-flex align-items-start gap-2 mb-1">
+                        <span class="text-success fw-bold">&bull;</span> <span>{{ $point }}</span>
                       </li>
                     @endforeach
                   </ul>
                 </div>
                 <div>
                   <a href="{{ route('career.handbook.detail', $featuredArticle['slug']) }}" class="btn btn-success rounded-pill px-3 py-1.5 fs-12 fw-semibold">
-                    Đọc toàn bộ bài viết <i class="fa fa-arrow-right ms-1"></i>
+                    Đọc toàn bộ bài viết &rarr;
                   </a>
                 </div>
               </div>
@@ -370,18 +393,18 @@
             @foreach($articles as $art)
               <div class="col-md-6 col-12">
                 <div class="handbook-card">
-                  {{-- Header có gradient màu theo chủ đề --}}
-                  <div class="handbook-card-header" style="background: {{ $art['gradient'] }};">
+                  {{-- Header có ảnh đại diện hoặc gradient màu theo chủ đề --}}
+                  <div class="handbook-card-header"
+                    style="{{ !empty($art['image']) ? "background: linear-gradient(180deg, rgba(15,23,42,0.35) 0%, rgba(15,23,42,0.72) 100%), url('" . $art['image'] . "') center/cover no-repeat;" : 'background: ' . $art['gradient'] . ';' }}">
                     <div class="d-flex align-items-center justify-content-between">
-                      <span class="badge bg-white text-dark fw-bold rounded-pill" style="font-size: 10px;">
+                      <span class="badge bg-white text-dark fw-bold rounded-pill" style="font-size: 10.5px;">
                         {{ $art['category_name'] }}
                       </span>
-                      <span class="badge bg-black bg-opacity-25 text-white" style="font-size: 10px;">
-                        <i class="fa fa-clock-o me-1"></i> {{ $art['read_time'] }}
+                      <span class="badge bg-black bg-opacity-25 text-white" style="font-size: 10.5px;">
+                        {{ $art['read_time'] }}
                       </span>
                     </div>
-                    <div class="d-flex align-items-center justify-content-between">
-                      <i class="fa {{ $art['icon'] }} fs-3 text-white-50"></i>
+                    <div class="d-flex align-items-center justify-content-end">
                       <span class="badge bg-white bg-opacity-25 text-white fs-10 fw-semibold">{{ $art['badge'] }}</span>
                     </div>
                   </div>
@@ -398,7 +421,7 @@
                     </div>
 
                     <div class="handbook-card-meta">
-                      <span><i class="fa fa-calendar-o me-1"></i> {{ $art['published_at'] }}</span>
+                      <span>{{ $art['published_at'] }}</span>
                       <a href="{{ route('career.handbook.detail', $art['slug']) }}" class="text-success fw-bold text-decoration-none fs-11">
                         Xem chi tiết &rarr;
                       </a>
@@ -427,22 +450,19 @@
 
         {{-- Widget 1: Tạo CV Online bằng AI --}}
         <div class="handbook-widget" style="background: linear-gradient(135deg, #f0fdf4 0%, #ecfdf5 100%); border-color: #bbf7d0;">
-          <div class="d-flex align-items-center gap-2 mb-2">
-            <span class="badge bg-success text-white rounded-circle p-2"><i class="fa fa-id-card-o"></i></span>
-            <h6 class="fw-bold text-success mb-0 fs-13">TopWork CV Builder</h6>
-          </div>
+          <h6 class="fw-bold text-success mb-2 fs-13">CV Builder AI</h6>
           <p class="fs-12 text-secondary mb-3" style="line-height: 1.5;">
             Áp dụng ngay các bí quyết trong cẩm nang để tạo mẫu CV chuẩn mực, tối ưu hóa điểm ATS và gây ấn tượng mạnh với NTD.
           </p>
           <a href="{{ route('cv.templates') }}" class="btn btn-success w-100 rounded-pill fs-12 fw-bold shadow-sm">
-            <i class="fa fa-magic me-1"></i> Tạo CV chuẩn ATS miễn phí
+            Tạo CV chuẩn ATS miễn phí
           </a>
         </div>
 
         {{-- Widget 2: Khám phá việc làm hot --}}
         <div class="handbook-widget">
           <div class="handbook-widget-title">
-            <i class="fa fa-briefcase text-success"></i> Việc làm tuyển dụng mới nhất
+            Việc làm tuyển dụng mới nhất
           </div>
           <p class="fs-12 text-muted mb-3">
             Hơn 10.000+ vị trí việc làm hấp dẫn từ các doanh nghiệp hàng đầu đang chờ đón bạn.
@@ -455,9 +475,9 @@
         {{-- Widget 3: Chủ đề xem nhiều nhất --}}
         <div class="handbook-widget">
           <div class="handbook-widget-title">
-            <i class="fa fa-tags text-primary"></i> Chủ đề được quan tâm
+            Chủ đề được quan tâm
           </div>
-          <div class="d-flex flex-wrap gap-1.5">
+          <div class="d-flex flex-wrap gap-2">
             <a href="{{ route('career.handbook', ['keyword' => 'CV']) }}" class="badge bg-light text-secondary border px-2 py-1 text-decoration-none fs-11"># Mẫu CV ATS</a>
             <a href="{{ route('career.handbook', ['keyword' => 'phỏng vấn']) }}" class="badge bg-light text-secondary border px-2 py-1 text-decoration-none fs-11"># Câu hỏi phỏng vấn</a>
             <a href="{{ route('career.handbook', ['keyword' => 'lương']) }}" class="badge bg-light text-secondary border px-2 py-1 text-decoration-none fs-11"># Lương GROSS - NET</a>
@@ -472,4 +492,5 @@
     </div>
   </div>
 </section>
+</div>
 @endsection

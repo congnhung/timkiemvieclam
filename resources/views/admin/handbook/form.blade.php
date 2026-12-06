@@ -67,7 +67,7 @@
   </div>
 </div>
 
-<form method="POST"
+<form method="POST" enctype="multipart/form-data"
   action="{{ $isEdit ? route('admin.handbook.update', $article['slug']) : route('admin.handbook.store') }}">
   @csrf
 
@@ -172,13 +172,13 @@
 
           <!-- Trạng thái -->
           <div class="mb-3">
-            <label for="status" class="form-label fw-semibold text-dark">
+            <label for="handbook_status" class="form-label fw-semibold text-dark">
               Trạng thái hiển thị <span class="text-danger">*</span>
             </label>
             @php
               $currentStatus = (string) old('status', isset($article['status']) ? $article['status'] : 1);
             @endphp
-            <select id="status" name="status" class="form-select @error('status') is-invalid @enderror" required>
+            <select id="handbook_status" name="status" class="form-select @error('status') is-invalid @enderror" required>
               <option value="1" {{ $currentStatus === '1' ? 'selected' : '' }}>Xuất bản (Hiển thị công khai)</option>
               <option value="0" {{ $currentStatus === '0' ? 'selected' : '' }}>Bản nháp (Tạm ẩn)</option>
             </select>
@@ -187,25 +187,40 @@
             @enderror
           </div>
 
-          <!-- Đường dẫn ảnh đại diện (Image URL) -->
+          <!-- Ảnh đại diện (Tải từ máy hoặc dán URL) -->
           <div class="mb-3">
-            <label for="image" class="form-label fw-semibold text-dark">
-              URL Ảnh đại diện (Tùy chọn)
-            </label>
             @php
               $currentImage = old('image', $article['image'] ?? '');
             @endphp
-            <input type="text" id="image" name="image"
-              class="form-control @error('image') is-invalid @enderror"
-              placeholder="https://example.com/banner-bai-viet.jpg"
-              value="{{ $currentImage }}"
-              oninput="updateHandbookImagePreview(this.value)">
-            <div class="form-text fs-12 text-muted">
-              Để trống nếu muốn dùng nền chuyển sắc (Gradient) mặc định theo chuyên mục.
+            <div class="d-flex align-items-center justify-content-between mb-1">
+              <label for="image_file" class="form-label mb-0">
+                Ảnh đại diện (Tùy chọn)
+              </label>
+              <button type="button" id="hbClearImgBtn"
+                class="btn btn-xs btn-outline-danger py-0 px-2 {{ !empty($currentImage) ? '' : 'd-none' }}"
+                onclick="clearHandbookImage()">
+                <i class="ti ti-x me-1"></i>Xóa ảnh
+              </button>
             </div>
-            @error('image')
+            <input type="hidden" id="remove_image" name="remove_image" value="0">
+
+            <input type="file" id="image_file" name="image_file" accept="image/*"
+              class="form-control @error('image_file') is-invalid @enderror"
+              onchange="previewHandbookFile(this)">
+            @error('image_file')
               <span class="invalid-feedback d-block">{{ $message }}</span>
             @enderror
+
+            <div class="mt-2">
+              <input type="text" id="image" name="image"
+                class="form-control form-control-sm @error('image') is-invalid @enderror"
+                placeholder="Hoặc dán URL ảnh (https://...)"
+                value="{{ $currentImage }}"
+                oninput="updateHandbookImagePreview(this.value)">
+              @error('image')
+                <span class="invalid-feedback d-block">{{ $message }}</span>
+              @enderror
+            </div>
 
             <!-- Xem trước ảnh đại diện -->
             <div class="hb-preview-frame mt-2">
@@ -215,7 +230,7 @@
               <div id="hbPreviewPlaceholder" class="text-center px-3 text-muted fs-12"
                 style="{{ !empty($currentImage) ? 'display: none;' : '' }}">
                 <i class="ti ti-photo fs-28 d-block mb-1 text-secondary"></i>
-                Xem trước ảnh thu nhỏ (hoặc dùng Gradient chuyên mục)
+                Chọn ảnh từ máy hoặc dán URL (để trống sẽ dùng nền màu chuyên mục)
               </div>
             </div>
           </div>
@@ -243,21 +258,63 @@
 </form>
 
 <script>
+  function previewHandbookFile(input) {
+    var img = document.getElementById('hbPreviewImg');
+    var placeholder = document.getElementById('hbPreviewPlaceholder');
+    var clearBtn = document.getElementById('hbClearImgBtn');
+    var removeInput = document.getElementById('remove_image');
+    if (removeInput) removeInput.value = '0';
+
+    if (input.files && input.files[0]) {
+      var reader = new FileReader();
+      reader.onload = function(e) {
+        img.src = e.target.result;
+        img.style.display = 'block';
+        placeholder.style.display = 'none';
+        if (clearBtn) clearBtn.classList.remove('d-none');
+      };
+      reader.readAsDataURL(input.files[0]);
+    }
+  }
+
   function updateHandbookImagePreview(url) {
     var trimmed = (url || '').trim();
     var img = document.getElementById('hbPreviewImg');
     var placeholder = document.getElementById('hbPreviewPlaceholder');
+    var clearBtn = document.getElementById('hbClearImgBtn');
+    var removeInput = document.getElementById('remove_image');
     if (!img || !placeholder) return;
+    if (removeInput) removeInput.value = '0';
 
     if (trimmed.length > 0) {
       img.src = trimmed;
       img.style.display = 'block';
       placeholder.style.display = 'none';
+      if (clearBtn) clearBtn.classList.remove('d-none');
     } else {
       img.removeAttribute('src');
       img.style.display = 'none';
       placeholder.style.display = 'block';
+      if (clearBtn) clearBtn.classList.add('d-none');
     }
+  }
+
+  function clearHandbookImage() {
+    var fileInput = document.getElementById('image_file');
+    var urlInput = document.getElementById('image');
+    var removeInput = document.getElementById('remove_image');
+    var img = document.getElementById('hbPreviewImg');
+    var placeholder = document.getElementById('hbPreviewPlaceholder');
+    var clearBtn = document.getElementById('hbClearImgBtn');
+    if (fileInput) fileInput.value = '';
+    if (urlInput) urlInput.value = '';
+    if (removeInput) removeInput.value = '1';
+    if (img) {
+      img.removeAttribute('src');
+      img.style.display = 'none';
+    }
+    if (placeholder) placeholder.style.display = 'block';
+    if (clearBtn) clearBtn.classList.add('d-none');
   }
 </script>
 @endsection

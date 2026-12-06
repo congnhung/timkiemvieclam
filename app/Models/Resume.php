@@ -2,12 +2,13 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\UnescapedJson;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class Resume extends Model
 {
-    use HasFactory;
+    use HasFactory, UnescapedJson;
 
     protected $table = 'resumes';
 
@@ -46,6 +47,44 @@ class Resume extends Model
     public function user()
     {
         return $this->belongsTo(User::class);
+    }
+
+    /**
+     * Chọn CV đầy đủ nhất của ứng viên (ưu tiên CV mặc định có dữ liệu chuyên môn, tránh chọn nhầm bản nháp trống)
+     */
+    public static function bestForUser(int $userId, bool $requireRich = false): ?self
+    {
+        $resumes = self::where('user_id', $userId)
+            ->orderBy('is_default', 'DESC')
+            ->orderBy('updated_at', 'DESC')
+            ->get();
+
+        if ($resumes->isEmpty()) {
+            return null;
+        }
+
+        $best = null;
+        $bestScore = -1;
+        foreach ($resumes as $r) {
+            $skillsCount = is_array($r->skills_data)
+                ? count(array_filter($r->skills_data, fn($s) => trim(is_array($s) ? ($s['name'] ?? '') : (string) $s) !== ''))
+                : 0;
+            $expCount = is_array($r->experience_data) ? count($r->experience_data) : 0;
+            $title = trim((string) ($r->candidate_title ?: ''));
+            $hasSpecificTitle = $title !== '' && mb_strtolower($title, 'UTF-8') !== 'ứng viên tìm việc';
+            $score = ($skillsCount * 3) + ($expCount * 2) + ($hasSpecificTitle ? 4 : 0) + ($r->is_default ? 1 : 0);
+
+            if ($score > $bestScore) {
+                $bestScore = $score;
+                $best = $r;
+            }
+        }
+
+        if ($requireRich && $bestScore < 3) {
+            return null;
+        }
+
+        return $best;
     }
 
     /**

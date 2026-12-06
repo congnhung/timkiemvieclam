@@ -375,7 +375,14 @@ body { background: #f8fafc; font-family: 'Lexend', sans-serif !important; }
       <span id="qrLabel">{{ !empty($cd['show_qr']) ? 'QR: Bật' : 'QR: Tắt' }}</span>
     </button>
 
-    {{-- 4c. AI Đánh giá & Gợi ý sửa CV --}}
+    {{-- 4c. AI Viết nội dung CV tự động (Gemini AI thật) --}}
+    <button type="button" id="btnAiWriteCv" class="cvb-ctrl-btn" onclick="openAiWriteCvModal()"
+      style="background:#ecfdf5; color:#047857; border-color:#6ee7b7;" title="Nhờ AI tự động soạn toàn bộ nội dung CV theo vị trí ứng tuyển">
+      <i class="fa fa-pencil"></i>
+      <span>AI Viết CV</span>
+    </button>
+
+    {{-- 4d. AI Đánh giá & Gợi ý sửa CV --}}
     <button type="button" id="btnAiReview" class="cvb-ctrl-btn" onclick="runAiCvReview()"
       style="background:#0f172a; color:#4ade80; border-color:#0f172a;" title="Chấm điểm thang 100 & gợi ý tối ưu nội dung CV bằng AI">
       <i class="fa fa-magic"></i>
@@ -730,16 +737,111 @@ body { background: #f8fafc; font-family: 'Lexend', sans-serif !important; }
 
 </div>
 
+<style>
+  #aiWriteCvModal,
+  #aiCvReviewModal {
+    font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    font-size: 13.5px;
+    line-height: 1.55;
+  }
+  #aiWriteCvModal span,
+  #aiCvReviewModal span {
+    font-size: inherit;
+  }
+  #aiWriteCvModal .form-label {
+    font-size: 13px;
+    font-weight: 600;
+    color: #1e293b;
+    margin-bottom: 6px;
+    display: block;
+  }
+  #aiWriteCvModal .ai-label-hint {
+    font-size: 12px !important;
+    font-weight: 400;
+    color: #64748b;
+  }
+  #aiWriteCvModal .form-control,
+  #aiWriteCvModal .form-select {
+    font-size: 13.5px;
+    line-height: 1.45;
+    padding: 9px 12px;
+    border-radius: 9px;
+    border: 1px solid #cbd5e1;
+    color: #0f172a;
+  }
+  #aiWriteCvModal textarea.form-control {
+    min-height: 92px;
+    line-height: 1.55;
+    resize: vertical;
+  }
+  #aiWriteCvModal .btn,
+  #aiCvReviewModal .btn {
+    font-size: 13px !important;
+    padding: 7px 16px !important;
+    line-height: 1.35;
+  }
+</style>
+
+{{-- MODAL AI VIẾT NỘI DUNG CV TỰ ĐỘNG --}}
+<div class="modal fade" id="aiWriteCvModal" tabindex="-1" aria-hidden="true" style="z-index: 2100;">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content border-0 shadow-lg" style="border-radius: 16px; overflow: hidden;">
+      <div class="modal-header border-0 text-white" style="background: linear-gradient(135deg, #065f46 0%, #00b14f 100%); padding: 16px 22px;">
+        <div>
+          <h5 class="modal-title fw-bold mb-1 text-white" style="font-size: 15.5px; line-height: 1.3;">
+            <i class="fa fa-pencil me-2"></i>Trợ lý AI viết nội dung CV
+          </h5>
+          <div style="font-size: 12.5px; color: #dcfce7; line-height: 1.45;">Nhập vị trí muốn ứng tuyển — AI sẽ tự soạn khung CV chuẩn ATS để bạn chỉnh sửa lại</div>
+        </div>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body p-4">
+        <div class="mb-3">
+          <label class="form-label" for="aiGenPosition">Vị trí bạn muốn ứng tuyển <span class="text-danger">*</span></label>
+          <input type="text" id="aiGenPosition" class="form-control"
+            placeholder="VD: Lập trình viên PHP Laravel, Chuyên viên Kế toán, Nhân viên Kinh doanh...">
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="aiGenLevel">Mức kinh nghiệm hiện tại</label>
+          <select id="aiGenLevel" class="form-select">
+            <option value="Thực tập sinh / Sinh viên năm cuối">Thực tập sinh / Sinh viên năm cuối</option>
+            <option value="Mới ra trường (0 - 1 năm)" selected>Mới ra trường (0 - 1 năm)</option>
+            <option value="1 - 3 năm kinh nghiệm">1 - 3 năm kinh nghiệm</option>
+            <option value="Trên 3 năm kinh nghiệm / Senior">Trên 3 năm kinh nghiệm / Senior</option>
+          </select>
+        </div>
+        <div class="mb-1">
+          <label class="form-label" for="aiGenNotes">
+            Thông tin thêm về bạn <span class="ai-label-hint">(tùy chọn — càng cụ thể AI viết càng sát)</span>
+          </label>
+          <textarea id="aiGenNotes" rows="3" class="form-control"
+            placeholder="VD: Học CNTT Đại học Vinh, biết PHP Laravel, MySQL, từng làm đồ án website tuyển dụng, tiếng Anh đọc hiểu tài liệu tốt..."></textarea>
+        </div>
+        <div id="aiWriteCvStatus" class="d-none mt-3 p-2.5 rounded-3 fw-medium text-success" style="font-size: 12.5px; background: #f0fdf4; border: 1px solid #bbf7d0;">
+          <i class="fa fa-spinner fa-spin me-1"></i> AI đang phân tích yêu cầu và soạn toàn bộ nội dung CV cho bạn (khoảng 3–6 giây)...
+        </div>
+      </div>
+      <div class="modal-footer bg-light border-top py-3 px-4">
+        <button type="button" class="btn btn-light border rounded-pill" data-bs-dismiss="modal">Đóng</button>
+        <button type="button" id="btnSubmitAiWriteCv" class="btn text-white fw-semibold rounded-pill"
+          style="background: #00b14f; border-color: #00b14f;" onclick="submitAiWriteCv()">
+          <i class="fa fa-magic me-1"></i> Tạo nội dung CV bằng AI
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
 {{-- MODAL AI CHẤM ĐIỂM & GỢI Ý SỬA CV --}}
 <div class="modal fade" id="aiCvReviewModal" tabindex="-1" aria-hidden="true" style="z-index: 2100;">
-  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable" style="margin-top: 70px;">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
     <div class="modal-content border-0 shadow-lg" style="border-radius: 16px; overflow: hidden;">
-      <div class="modal-header border-0 text-white" style="background: linear-gradient(135deg, #0f172a 0%, #065f46 100%); padding: 18px 22px;">
+      <div class="modal-header border-0 text-white" style="background: linear-gradient(135deg, #0f172a 0%, #065f46 100%); padding: 16px 22px;">
         <div>
-          <h5 class="modal-title fw-bold mb-0 text-white" style="font-size: 16.5px;">
-            <i class="fa fa-magic me-2" style="color:#4ade80;"></i>TopWork AI — Đánh giá & Tối ưu CV chuẩn ATS
+          <h5 class="modal-title fw-bold mb-1 text-white" style="font-size: 15.5px; line-height: 1.3;">
+            <i class="fa fa-magic me-2" style="color:#4ade80;"></i>Trợ lý AI — Đánh giá & Tối ưu CV chuẩn ATS
           </h5>
-          <div style="font-size: 12px; color: #cbd5e1;">Phân tích bố cục, số liệu KPI, từ khóa tuyển dụng và tự động viết lại Mục tiêu nghề nghiệp</div>
+          <div style="font-size: 12.5px; color: #cbd5e1; line-height: 1.45;">Phân tích bố cục, số liệu KPI, từ khóa tuyển dụng và tự động viết lại Mục tiêu nghề nghiệp</div>
         </div>
         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
@@ -1757,7 +1859,7 @@ function runAiCvReview() {
               <span style="font-size:11px; color:#64748b; font-weight:600;">/ 100 điểm</span>
             </div>
             <div class="fw-bold mt-2" style="color:${scoreColor}; font-size:15px;">Xếp loại: ${esc(r.grade)}</div>
-            <div class="text-muted" style="font-size:11px;">Nguồn: ${r.ai_source === 'gemini' ? 'Google Gemini AI' : 'TopWork Smart ATS'}</div>
+            <div class="text-muted" style="font-size:11.5px;">Đã phân tích bằng ${r.ai_source === 'gemini' ? 'AI' : 'hệ thống ATS'}</div>
           </div>
           <div class="col-md-8">${criteriaHtml}</div>
         </div>
@@ -1792,6 +1894,168 @@ function runAiCvReview() {
     },
     error: function() {
       bodyEl.innerHTML = '<div class="alert alert-danger mb-0">Lỗi kết nối tới máy chủ AI. Vui lòng thử lại sau.</div>';
+    }
+  });
+}
+
+function openAiWriteCvModal() {
+  const curTitle = document.getElementById('f_candidate_title')?.value?.trim() || '';
+  const posInput = document.getElementById('aiGenPosition');
+  if (posInput && !posInput.value.trim() && curTitle) {
+    posInput.value = curTitle;
+  }
+  document.getElementById('aiWriteCvStatus')?.classList.add('d-none');
+  const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('aiWriteCvModal'));
+  modal.show();
+  setTimeout(() => posInput?.focus(), 200);
+}
+
+function submitAiWriteCv() {
+  const position = (document.getElementById('aiGenPosition')?.value || '').trim();
+  if (position.length < 2) {
+    if (typeof toastr !== 'undefined') toastr.warning('Vui lòng nhập vị trí muốn ứng tuyển!');
+    document.getElementById('aiGenPosition')?.focus();
+    return;
+  }
+
+  const $btn = $('#btnSubmitAiWriteCv');
+  const oldHtml = $btn.html();
+  $btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin me-1"></i> Đang viết CV...');
+  $('#aiWriteCvStatus').removeClass('d-none');
+
+  $.ajax({
+    url: '{{ route("cv.aiGenerate") }}',
+    type: 'POST',
+    dataType: 'json',
+    data: {
+      _token: '{{ csrf_token() }}',
+      target_position: position,
+      experience_level: document.getElementById('aiGenLevel')?.value || '',
+      background_notes: document.getElementById('aiGenNotes')?.value || '',
+      lang: document.getElementById('cv_lang')?.value || 'vi',
+      fullname: document.getElementById('f_fullname')?.value || ''
+    },
+    success: function(res) {
+      $btn.prop('disabled', false).html(oldHtml);
+      $('#aiWriteCvStatus').addClass('d-none');
+
+      if (!res.status || !res.data) {
+        if (typeof toastr !== 'undefined') toastr.error(res.message || 'AI chưa tạo được nội dung CV.');
+        return;
+      }
+
+      const d = res.data;
+
+      if (d.candidate_title) {
+        document.getElementById('f_candidate_title').value = d.candidate_title;
+      }
+      if (d.objective) {
+        document.getElementById('f_objective').value = d.objective;
+      }
+
+      // 1. Kinh nghiệm làm việc
+      if (Array.isArray(d.experiences) && d.experiences.length) {
+        const expWrap = document.getElementById('exp_list');
+        expWrap.innerHTML = '';
+        d.experiences.forEach(item => {
+          addCard('exp');
+          const card = expWrap.lastElementChild;
+          if (!card) return;
+          card.querySelector('.exp-position').value = item.position || '';
+          card.querySelector('.exp-company').value = item.company || '';
+          card.querySelector('.exp-period').value = item.period || '';
+          card.querySelector('.exp-desc').value = item.description || '';
+        });
+      }
+
+      // 2. Học vấn
+      if (Array.isArray(d.educations) && d.educations.length) {
+        const eduWrap = document.getElementById('edu_list');
+        eduWrap.innerHTML = '';
+        d.educations.forEach(item => {
+          addCard('edu');
+          const card = eduWrap.lastElementChild;
+          if (!card) return;
+          card.querySelector('.edu-school').value = item.school || '';
+          card.querySelector('.edu-major').value = item.major || '';
+          card.querySelector('.edu-period').value = item.period || '';
+          card.querySelector('.edu-desc').value = item.description || '';
+        });
+      }
+
+      // 3. Dự án tiêu biểu
+      if (Array.isArray(d.projects) && d.projects.length) {
+        const projWrap = document.getElementById('proj_list');
+        projWrap.innerHTML = '';
+        d.projects.forEach(item => {
+          addCard('proj');
+          const card = projWrap.lastElementChild;
+          if (!card) return;
+          card.querySelector('.proj-name').value = item.name || '';
+          card.querySelector('.proj-role').value = item.role || '';
+          card.querySelector('.proj-period').value = item.period || '';
+          card.querySelector('.proj-desc').value = item.description || '';
+        });
+      }
+
+      // 4. Kỹ năng
+      if (Array.isArray(d.skills) && d.skills.length) {
+        const skWrap = document.getElementById('skill_list');
+        skWrap.innerHTML = '';
+        d.skills.forEach(item => {
+          addSkill();
+          const row = skWrap.lastElementChild;
+          if (!row) return;
+          const lvl = parseInt(item.level, 10) || 80;
+          row.querySelector('.skill-name').value = item.name || '';
+          row.querySelector('.skill-range').value = lvl;
+          row.querySelector('.skill-pct').textContent = lvl + '%';
+        });
+      }
+
+      // 5. Ngoại ngữ
+      if (Array.isArray(d.languages) && d.languages.length) {
+        const lgWrap = document.getElementById('lang_list');
+        lgWrap.innerHTML = '';
+        d.languages.forEach(item => {
+          addLanguage();
+          const row = lgWrap.lastElementChild;
+          if (!row) return;
+          row.querySelector('.lang-name').value = item.name || '';
+          row.querySelector('.lang-level').value = item.level || '';
+        });
+      }
+
+      // 6. Chứng chỉ / Giải thưởng
+      if (Array.isArray(d.certifications) && d.certifications.length) {
+        const certWrap = document.getElementById('cert_list');
+        certWrap.innerHTML = '';
+        d.certifications.forEach(item => {
+          addCard('cert');
+          const card = certWrap.lastElementChild;
+          if (!card) return;
+          card.querySelector('.cert-name').value = item.name || '';
+          card.querySelector('.cert-org').value = item.org || '';
+          card.querySelector('.cert-year').value = item.year || '';
+        });
+      }
+
+      bindPanelInputs();
+      renderPreview();
+      setTimeout(() => fitA4Preview(false), 60);
+
+      bootstrap.Modal.getOrCreateInstance(document.getElementById('aiWriteCvModal')).hide();
+      if (typeof toastr !== 'undefined') {
+        toastr.success('AI đã soạn xong nội dung CV! Bạn hãy rà soát và chỉnh lại cho đúng thông tin thực tế rồi bấm Lưu CV nhé.');
+      }
+    },
+    error: function(xhr) {
+      $btn.prop('disabled', false).html(oldHtml);
+      $('#aiWriteCvStatus').addClass('d-none');
+      const msg = (xhr.responseJSON && xhr.responseJSON.message)
+        ? xhr.responseJSON.message
+        : 'Không thể kết nối tới AI lúc này, vui lòng thử lại sau.';
+      if (typeof toastr !== 'undefined') toastr.error(msg);
     }
   });
 }

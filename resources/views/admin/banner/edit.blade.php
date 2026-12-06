@@ -31,7 +31,6 @@
               <input type="file" id="banner_image" name="image" accept="image/*"
                 class="form-control @error('image') is-invalid @enderror"
                 onchange="previewBanner(this)">
-              <div class="form-text small text-muted">Bỏ trống nếu muốn giữ nguyên ảnh hiện tại. Khuyến nghị chuẩn: <strong>1200 x 400 px</strong> hoặc <strong>1600 x 550 px</strong> (tỉ lệ ngang ~ 3:1).</div>
               @if ($errors->has('image'))
                 <span class="invalid-feedback d-block">{{ $errors->first('image') }}</span>
               @endif
@@ -47,25 +46,24 @@
 
             {{-- Link liên kết (Tùy chọn) --}}
             <div class="mb-3">
-              <label class="form-label fw-semibold" for="link">Liên kết khi nhấp vào banner (Tùy chọn)</label>
+              <label class="form-label" for="link">Liên kết chuyển hướng (tùy chọn)</label>
               <input type="text" id="link" name="link"
                 placeholder="VD: /jobs hoặc link website công ty..."
                 class="form-control @error('link') is-invalid @enderror"
                 value="{{ old('link', $banner->link) }}">
-              <div class="form-text small text-muted">Để trống nếu không muốn đặt link chuyển trang.</div>
             </div>
 
             {{-- Trạng thái & Thứ tự --}}
-            <div class="row">
+            <div class="row g-2">
               <div class="col-6 mb-3">
-                <label class="form-label fw-semibold" for="status">Trạng thái</label>
-                <select class="form-select" name="status" id="status">
+                <label class="form-label" for="banner_status">Trạng thái</label>
+                <select class="form-select" name="status" id="banner_status">
                   <option value="1" {{ old('status', $banner->status) == '1' ? 'selected' : '' }}>Hiển thị</option>
                   <option value="0" {{ old('status', $banner->status) == '0' ? 'selected' : '' }}>Ẩn</option>
                 </select>
               </div>
               <div class="col-6 mb-3">
-                <label class="form-label fw-semibold" for="sort_order">Thứ tự ưu tiên</label>
+                <label class="form-label" for="sort_order">Thứ tự ưu tiên</label>
                 <input type="number" id="sort_order" name="sort_order"
                   placeholder="0, 1, 2..."
                   class="form-control"

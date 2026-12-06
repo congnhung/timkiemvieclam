@@ -29,31 +29,57 @@ use Illuminate\Support\Str;
 
 class AccountController extends Controller
 {
-  public function registration()
+  public function registration(Request $request)
   {
-    return view('front.account.registration_2');
+    if ($request->boolean('clear_google')) {
+      session()->forget('google_employer_draft');
+    }
+    $googleDraft = session('google_employer_draft');
+    return view('front.account.registration_2', [
+      'googleDraft' => $googleDraft,
+      'defaultRole' => $googleDraft ? 'employer' : ($request->input('role') ?: ''),
+    ]);
   }
 
-  public function employerRegistration()
+  public function employerRegistration(Request $request)
   {
-    return view('front.account.registration_2', ['defaultRole' => 'employer']);
+    if ($request->boolean('clear_google')) {
+      session()->forget('google_employer_draft');
+    }
+    return view('front.account.registration_2', [
+      'defaultRole' => 'employer',
+      'googleDraft' => session('google_employer_draft'),
+    ]);
   }
 
   public function processRegistration(Request $request)
   {
     $role = $request->input('role', 'user');
+    $googleDraft = session('google_employer_draft');
+    $isGoogleEmployer = ($role === 'employer')
+      && is_array($googleDraft)
+      && !empty($googleDraft['email'])
+      && strcasecmp(trim((string) $request->input('email')), trim((string) $googleDraft['email'])) === 0;
+    $existingGoogleUserId = $isGoogleEmployer ? ($googleDraft['existing_user_id'] ?? null) : null;
 
     if ($role === 'employer') {
       $request->merge([
         'name' => preg_replace('/\s+/', ' ', trim($request->input('name', ''))),
         'company_name' => preg_replace('/\s+/', ' ', trim($request->input('company_name', ''))),
         'location_detail' => preg_replace('/\s+/', ' ', trim($request->input('location_detail', ''))),
+        'tax_code' => preg_replace('/\s+/', '', trim($request->input('tax_code', ''))),
       ]);
 
       $messages = [
         'company_name.required' => 'Vui lòng nhập tên công ty / doanh nghiệp.',
         'company_name.min' => 'Tên công ty phải có ít nhất 3 ký tự.',
         'company_name.max' => 'Tên công ty không được vượt quá 150 ký tự.',
+        'tax_code.required' => 'Vui lòng nhập mã số thuế của doanh nghiệp.',
+        'tax_code.regex' => 'Mã số thuế không hợp lệ. Vui lòng nhập 10 số (ví dụ: 0101234567) hoặc 13 số (ví dụ: 0101234567-001).',
+        'business_license_file.file' => 'Tệp giấy phép kinh doanh không hợp lệ.',
+        'business_license_file.mimes' => 'Giấy phép kinh doanh phải là tệp ảnh (JPG, PNG, WebP) hoặc PDF.',
+        'business_license_file.max' => 'Dung lượng tệp giấy phép kinh doanh tối đa 5MB.',
+        'business_license_url.url' => 'Link ảnh giấy phép kinh doanh không hợp lệ.',
         'mobile.required' => 'Vui lòng nhập số điện thoại liên hệ.',
         'mobile.regex' => 'Số điện thoại không hợp lệ, vui lòng nhập đúng 10 chữ số.',
         'location_detail.required' => 'Vui lòng nhập địa chỉ trụ sở công ty.',
@@ -70,18 +96,26 @@ class AccountController extends Controller
         'confirm_password.required' => 'Trường xác nhận mật khẩu không được để trống.',
       ];
 
+      $emailRule = $existingGoogleUserId
+        ? 'required|email|unique:users,email,' . (int) $existingGoogleUserId
+        : 'required|email|unique:users,email';
+
       $rules = [
         'company_name' => 'required|min:3|max:150',
+        'tax_code' => ['required', 'regex:/^[0-9]{10}(-?[0-9]{3})?$/'],
+        'business_license_file' => 'nullable|file|mimes:jpeg,png,jpg,webp,pdf|max:5120',
+        'business_license_url' => 'nullable|url|max:255',
         'mobile' => ['required', 'regex:/^([0-9]{10})$/'],
         'location_detail' => 'required|min:3|max:255',
         'company_website' => 'nullable|max:255',
         'name' => 'required|min:2|max:100',
-        'email' => 'required|email|unique:users,email',
-        'password' => [
-          'required',
-          'regex:/^(?!.*\s)(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[\W_]).{6,}$/'
-        ],
-        'confirm_password' => 'required|same:password',
+        'email' => $emailRule,
+        'password' => $isGoogleEmployer
+          ? ['nullable', 'regex:/^(?!.*\s)(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[\W_]).{6,}$/']
+          : ['required', 'regex:/^(?!.*\s)(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[\W_]).{6,}$/'],
+        'confirm_password' => $isGoogleEmployer
+          ? 'nullable|same:password'
+          : 'required|same:password',
       ];
     } else {
       $request->merge([
@@ -114,11 +148,27 @@ class AccountController extends Controller
 
     $validator = Validator::make($request->all(), $rules, $messages);
 
+    // Kiểm tra bắt buộc phải có ảnh Giấy phép kinh doanh (upload tệp hoặc nhập link ảnh)
+    if ($role === 'employer') {
+      if (!$request->hasFile('business_license_file') && empty($request->business_license_url)) {
+        $validator->after(function ($val) {
+          $val->errors()->add('business_license_file', 'Vui lòng tải lên tệp ảnh Giấy phép kinh doanh hoặc nhập link ảnh.');
+        });
+      }
+    }
+
     if ($validator->passes()) {
-      $user = new User();
+      $user = $existingGoogleUserId ? User::find($existingGoogleUserId) : null;
+      if (!$user) {
+        $user = new User();
+      }
       $user->fullname = $request->name;
       $user->email = $request->email;
-      $user->password = Hash::make($request->password);
+      if ($request->filled('password')) {
+        $user->password = Hash::make($request->password);
+      } elseif (empty($user->password)) {
+        $user->password = Hash::make(Str::random(24));
+      }
       $user->role = $role;
 
       if ($role === 'employer') {
@@ -127,11 +177,33 @@ class AccountController extends Controller
         $user->status = 0; // 0 = Chờ duyệt
         $user->save();
 
+        if ($isGoogleEmployer) {
+          session()->forget('google_employer_draft');
+        }
+
+        // Xử lý tệp tải lên hoặc link ảnh Giấy phép kinh doanh
+        $licensePath = null;
+        if ($request->hasFile('business_license_file')) {
+          $file = $request->file('business_license_file');
+          $ext = strtolower($file->getClientOriginalExtension());
+          $filename = 'license_emp_' . $user->id . '_' . time() . '.' . $ext;
+          $destPath = public_path('uploads/business_licenses');
+          if (!file_exists($destPath)) {
+            mkdir($destPath, 0777, true);
+          }
+          $file->move($destPath, $filename);
+          $licensePath = 'uploads/business_licenses/' . $filename;
+        } elseif (!empty($request->business_license_url)) {
+          $licensePath = trim($request->business_license_url);
+        }
+
         // Lưu thông tin hồ sơ doanh nghiệp sang bảng `companies` (chuẩn 3NF)
         \App\Models\Company::updateOrCreate(
           ['user_id' => $user->id],
           [
             'company_name' => trim($request->company_name),
+            'tax_code' => trim($request->tax_code),
+            'business_license' => $licensePath,
             'company_website' => !empty($request->company_website) ? trim($request->company_website) : null,
           ]
         );
@@ -142,6 +214,13 @@ class AccountController extends Controller
           $adminUsers = User::where('role', 'admin')->get();
           foreach ($adminUsers as $adminUser) {
             $adminUser->notify(new NewEmployerNotification($user));
+            \App\Events\RealtimeNotification::push(
+              (int) $adminUser->id,
+              'Nhà tuyển dụng mới đăng ký',
+              ($user->company_name ?: $user->fullname) . ' vừa đăng ký tài khoản chờ duyệt.',
+              route('admin.employer'),
+              'info'
+            );
           }
         } catch (\Throwable $e) {
           Log::error('Lỗi gửi NewEmployerNotification cho Admin: ' . $e->getMessage());
@@ -158,6 +237,8 @@ class AccountController extends Controller
             'fullname' => $user->fullname,
             'email' => $user->email,
             'mobile' => $user->mobile,
+            'tax_code' => $user->tax_code,
+            'business_license' => $user->business_license,
             'location_detail' => $user->location_detail,
             'company_website' => $user->company_website,
           ],
@@ -253,9 +334,12 @@ class AccountController extends Controller
 
     $user = User::where('id', $id)->first();
 
+    $careers = Careers::where('status', 1)->orderBy('name', 'ASC')->get();
+
     return view('front.account.profile', [
       'user' => $user,
       'provinces' => config('vietnam_provinces_34.provinces', []),
+      'careers' => $careers,
     ]);
   }
 
@@ -332,6 +416,9 @@ class AccountController extends Controller
 
     $rules = [
       'company_name' => 'required|min:3|max:150',
+      'tax_code' => ['nullable', 'string', 'max:20', 'regex:/^[0-9]{10}(-?[0-9]{3})?$/'],
+      'business_license_file' => 'nullable|file|mimes:jpeg,png,jpg,webp,pdf|max:5120',
+      'business_license_url' => 'nullable|url|max:255',
       'company_website' => 'nullable|max:255',
       'company_industry' => 'nullable|max:150',
       'company_size' => 'nullable|max:100',
@@ -343,6 +430,10 @@ class AccountController extends Controller
       'company_name.required' => 'Trường tên công ty không được để trống.',
       'company_name.min' => 'Tên công ty phải chứa ít nhất 3 ký tự.',
       'company_name.max' => 'Tên công ty chỉ chứa tối đa 150 ký tự.',
+      'tax_code.regex' => 'Mã số thuế không hợp lệ. Vui lòng nhập 10 số (ví dụ: 0101234567) hoặc 13 số.',
+      'business_license_file.mimes' => 'Giấy phép kinh doanh phải là tệp ảnh (JPG, PNG, WebP) hoặc PDF.',
+      'business_license_file.max' => 'Dung lượng tệp giấy phép kinh doanh tối đa 5MB.',
+      'business_license_url.url' => 'Link ảnh giấy phép kinh doanh không hợp lệ.',
       'company_cover.image' => 'Ảnh bìa công ty phải là định dạng hình ảnh.',
       'company_cover.max' => 'Dung lượng ảnh bìa không được vượt quá 3MB.',
     ];
@@ -365,6 +456,24 @@ class AccountController extends Controller
         'company_facebook' => $request->company_facebook,
         'company_website' => $request->company_website,
       ];
+
+      if ($request->has('tax_code')) {
+        $companyData['tax_code'] = $request->tax_code ? preg_replace('/\s+/', '', trim($request->tax_code)) : null;
+      }
+
+      if ($request->hasFile('business_license_file')) {
+        $licFile = $request->file('business_license_file');
+        $licExt = strtolower($licFile->getClientOriginalExtension());
+        $licFilename = 'license_emp_' . $id . '_' . time() . '.' . $licExt;
+        $licPath = public_path('uploads/business_licenses');
+        if (!file_exists($licPath)) {
+          mkdir($licPath, 0777, true);
+        }
+        $licFile->move($licPath, $licFilename);
+        $companyData['business_license'] = 'uploads/business_licenses/' . $licFilename;
+      } elseif ($request->filled('business_license_url')) {
+        $companyData['business_license'] = trim($request->business_license_url);
+      }
 
       if ($request->hasFile('company_cover')) {
         $file = $request->file('company_cover');
@@ -477,12 +586,14 @@ class AccountController extends Controller
     $jobtype = JobType::orderby('name', 'ASC')->where('status', 1)->get();
 
     $user = Auth::user();
+    $activePlan = \App\Models\EmployerOrder::activePlanFor($user->id);
 
     return view('front.account.job.create', [
       'careers' => $careers,
       'jobtypes' => $jobtype,
       'user' => $user,
       'provinces' => config('vietnam_provinces_34.provinces', []),
+      'activePlan' => $activePlan,
     ]);
   }
 
@@ -525,10 +636,11 @@ class AccountController extends Controller
     $rules = [
       'title' => 'required|min:5|max:200',
       'category' => 'required',
+      'department' => 'nullable|string|max:120',
       'jobType' => 'required',
       'vacancy' => 'required|integer',
-      'level' => 'required|max:50',
-      'company_name' => 'required|min:3|max:75',
+      'level' => 'required|max:100',
+      'company_name' => 'required|min:3|max:150',
       'expiration_date' => 'nullable|date|after:today',
     ];
 
@@ -541,20 +653,30 @@ class AccountController extends Controller
       'vacancy.required' => 'Số lượng tuyển không được bỏ trống.',
       'vacancy.integer' => 'Số lượng tuyển phải là một số nguyên.',
       'level.required' => 'Vị trí cần tuyển không được để trống.',
-      'level.max' => 'Vị trí cần tuyển không được dài hơn 50 ký tự.',
+      'level.max' => 'Vị trí cần tuyển không được dài hơn 100 ký tự.',
       'company_name.required' => 'Tên công ty không được để trống.',
       'company_name.min' => 'Tên công ty phải có ít nhất 3 ký tự.',
-      'company_name.max' => 'Tên công ty không được dài hơn 75 ký tự.',
+      'company_name.max' => 'Tên công ty không được dài hơn 150 ký tự.',
       'expiration_date.after' => 'Ngày hết hạn phải là một ngày sau hôm nay.',
     ];
 
     $validator = Validator::make($request->all(), $rules, $messages);
 
     if ($validator->passes()) {
+      $activePlan = \App\Models\EmployerOrder::activePlanFor(Auth::id());
+      if (!$activePlan['can_post_more']) {
+        return response()->json([
+          'status' => false,
+          'quota_exceeded' => true,
+          'message' => 'Bạn đã đạt giới hạn ' . $activePlan['job_limit'] . ' tin của ' . $activePlan['name'] . '. Vui lòng nâng cấp gói Pro/VIP tại mục Gói dịch vụ để đăng thêm tin!',
+          'errors' => [],
+        ]);
+      }
 
       $job = new Job();
       $job->title = $request->title;
       $job->career_id   = $request->category;
+      $job->department  = $request->filled('department') ? trim($request->department) : null;
       $job->job_type_id  = $request->jobType;
       $job->user_id = Auth::user()->id;
       $job->vacancy = $request->vacancy;
@@ -579,7 +701,7 @@ class AccountController extends Controller
       } else {
         $job->keywords = '';
       }
-      $job->experience = $request->experience;
+      $job->experience = $request->experience ?? 'Không yêu cầu';
       $job->company_name = $request->company_name;
       $job->province = $request->province_name;
       $job->district = $request->district_name;
@@ -587,6 +709,8 @@ class AccountController extends Controller
       $job->location_detail = $request->location_detail;
       $job->company_website = $request->company_website;
       $job->expiration_date = $request->expiration_date ? $request->expiration_date : null;
+      $job->allow_no_cv = $request->boolean('allow_no_cv');
+      $job->isFeatured = ($activePlan['allow_featured'] && $request->boolean('isFeatured')) ? 1 : 0;
       $job->status = "0";
       $job->save();
 
@@ -595,6 +719,13 @@ class AccountController extends Controller
         $adminUsers = User::where('role', 'admin')->get();
         foreach ($adminUsers as $adminUser) {
           $adminUser->notify(new NewJobNotification($job));
+          \App\Events\RealtimeNotification::push(
+            (int) $adminUser->id,
+            'Tin tuyển dụng mới chờ duyệt',
+            ($job->company_name ?: 'Doanh nghiệp') . ' vừa đăng tin: ' . $job->title,
+            route('admin.job'),
+            'info'
+          );
         }
       } catch (\Throwable $e) {
         Log::error('Lỗi gửi NewJobNotification cho Admin: ' . $e->getMessage());
@@ -618,20 +749,44 @@ class AccountController extends Controller
   {
     $empId = Auth::user()->id;
 
+    $allEmpJobs = Job::where('user_id', $empId)->with('career')->get();
+    $departments = $allEmpJobs->pluck('department')
+      ->filter(fn($d) => !empty(trim((string) $d)))
+      ->map(fn($d) => trim((string) $d))
+      ->countBy()
+      ->sortKeys();
+
+    $employerCareers = $allEmpJobs->filter(fn($j) => $j->career !== null)
+      ->groupBy('career_id')
+      ->map(fn($grp) => [
+        'id' => $grp->first()->career_id,
+        'name' => $grp->first()->career->name,
+        'count' => $grp->count(),
+      ])
+      ->sortBy('name')
+      ->values();
+
+    $baseQuery = Job::where('user_id', $empId);
+    if ($request->filled('department')) {
+      $baseQuery->where('department', trim($request->department));
+    }
+    if ($request->filled('career_id')) {
+      $baseQuery->where('career_id', (int) $request->career_id);
+    }
+    if ($request->filled('keyword')) {
+      $baseQuery->where('title', 'like', '%' . trim($request->keyword) . '%');
+    }
+
     $tabCounts = [
-      'all' => Job::where('user_id', $empId)->count(),
-      'active' => Job::where('user_id', $empId)->where('status', 1)->count(),
-      'pending' => Job::where('user_id', $empId)->where('status', 0)->count(),
-      'closed' => Job::where('user_id', $empId)->whereIn('status', [2, 3])->count(),
+      'all' => (clone $baseQuery)->count(),
+      'active' => (clone $baseQuery)->where('status', 1)->count(),
+      'pending' => (clone $baseQuery)->where('status', 0)->count(),
+      'closed' => (clone $baseQuery)->whereIn('status', [2, 3])->count(),
     ];
 
-    $jobQuery = Job::where('user_id', $empId)
-      ->with('jobType', 'applications')
+    $jobQuery = (clone $baseQuery)
+      ->with(['jobType', 'career', 'applications'])
       ->orderBy('created_at', 'DESC');
-
-    if (!empty($request->keyword)) {
-      $jobQuery->where('title', 'like', '%' . $request->keyword . '%');
-    }
 
     $statusFilter = $request->input('status', 'all');
     if ($statusFilter === 'active') {
@@ -655,6 +810,9 @@ class AccountController extends Controller
       'jobs' => $jobs,
       'tabCounts' => $tabCounts,
       'statusFilter' => $statusFilter,
+      'departments' => $departments,
+      'employerCareers' => $employerCareers,
+      'activePlan' => \App\Models\EmployerOrder::activePlanFor($empId),
     ]);
   }
 
@@ -678,6 +836,7 @@ class AccountController extends Controller
       'jobtypes' => $jobtype,
       'job' => $job,
       'provinces' => config('vietnam_provinces_34.provinces', []),
+      'activePlan' => \App\Models\EmployerOrder::activePlanFor(Auth::id()),
     ]);
   }
 
@@ -687,10 +846,11 @@ class AccountController extends Controller
     $rules = [
       'title' => 'required|min:5|max:200',
       'category' => 'required',
+      'department' => 'nullable|string|max:120',
       'jobType' => 'required',
       'vacancy' => 'required|integer',
-      'level' => 'required|max:50',
-      'company_name' => 'required|min:3|max:75',
+      'level' => 'required|max:100',
+      'company_name' => 'required|min:3|max:150',
       'expiration_date' => 'nullable|date|after:today',
     ];
 
@@ -703,10 +863,10 @@ class AccountController extends Controller
       'vacancy.required' => 'Số lượng tuyển không được bỏ trống.',
       'vacancy.integer' => 'Số lượng tuyển phải là một số nguyên.',
       'level.required' => 'Vị trí cần tuyển không được để trống.',
-      'level.max' => 'Vị trí cần tuyển không được dài hơn 50 ký tự.',
+      'level.max' => 'Vị trí cần tuyển không được dài hơn 100 ký tự.',
       'company_name.required' => 'Tên công ty không được để trống.',
       'company_name.min' => 'Tên công ty phải có ít nhất 3 ký tự.',
-      'company_name.max' => 'Tên công ty không được dài hơn 75 ký tự.',
+      'company_name.max' => 'Tên công ty không được dài hơn 150 ký tự.',
       'expiration_date.after' => 'Ngày hết hạn phải là một ngày sau hôm nay.',
     ];
 
@@ -723,6 +883,7 @@ class AccountController extends Controller
       }
       $job->title = $request->title;
       $job->career_id  = $request->category;
+      $job->department = $request->filled('department') ? trim($request->department) : null;
       $job->job_type_id  = $request->jobType;
       $job->user_id = Auth::user()->id;
       $job->vacancy = $request->vacancy;
@@ -747,7 +908,7 @@ class AccountController extends Controller
       } else {
         $job->keywords = '';
       }
-      $job->experience = $request->experience;
+      $job->experience = $request->experience ?? 'Không yêu cầu';
       $job->company_name = $request->company_name;
       $job->province = $request->province_name ? $request->province_name : $job->province;
       $job->district = $request->district_name ? $request->district_name : $job->district;
@@ -755,6 +916,11 @@ class AccountController extends Controller
       $job->location_detail = $request->location_detail;
       $job->company_website = $request->company_website;
       $job->expiration_date = $request->expiration_date ? $request->expiration_date : null;
+      $job->allow_no_cv = $request->boolean('allow_no_cv');
+      $activePlan = \App\Models\EmployerOrder::activePlanFor(Auth::id());
+      if ($activePlan['allow_featured']) {
+        $job->isFeatured = $request->boolean('isFeatured') ? 1 : 0;
+      }
       $job->save();
 
 

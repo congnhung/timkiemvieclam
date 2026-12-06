@@ -62,21 +62,87 @@
             </div>
 
             <div class="row g-3 mb-3">
+              {{-- Mã số thuế --}}
+              <div class="col-md-5 tw-form-group">
+                <label for="tax_code">Mã số thuế doanh nghiệp (MST)</label>
+                <input type="text" name="tax_code" id="tax_code" placeholder="Ví dụ: 0101234567 (10 hoặc 13 số)" 
+                       class="tw-input font-monospace" value="{{ $user->tax_code }}">
+                <p class="invalid-feedback d-block small mt-1 text-danger" id="tax_code_feedback"></p>
+                <small class="text-muted d-block mt-1" style="font-size: 11px;">Mã số thuế gồm 10 số (công ty mẹ) hoặc 13 số (chi nhánh).</small>
+              </div>
+
+              {{-- Giấy phép kinh doanh --}}
+              <div class="col-md-7 tw-form-group">
+                <label class="d-block mb-1">Giấy phép kinh doanh (GPKD)</label>
+                
+                {{-- Trạng thái hiện tại nếu đã có giấy phép --}}
+                @if(!empty($user->business_license))
+                  @php
+                    $licUrl = Str::startsWith($user->business_license, 'http') ? $user->business_license : asset($user->business_license);
+                    $isPdf = Str::endsWith(strtolower($user->business_license), '.pdf');
+                  @endphp
+                  <div class="p-2 border rounded bg-light mb-2 d-flex align-items-center justify-content-between">
+                    <div class="d-flex align-items-center gap-2">
+                      @if(!$isPdf)
+                        <a href="{{ $licUrl }}" target="_blank" title="Nhấp vào để phóng to xem ảnh lớn">
+                          <img src="{{ $licUrl }}" alt="GPKD" class="rounded border shadow-xs" style="width: 44px; height: 44px; object-fit: cover; cursor: pointer;">
+                        </a>
+                      @else
+                        <i class="fa fa-file-pdf-o text-danger fs-3"></i>
+                      @endif
+                      <div>
+                        <a href="{{ $licUrl }}" target="_blank" class="text-success fw-bold text-decoration-none" style="font-size: 12.5px;">
+                          <i class="fa fa-external-link me-1"></i> Xem ảnh GPKD hiện tại
+                        </a>
+                        <div class="text-muted" style="font-size: 11px;">Bấm vào để mở ảnh kích thước lớn</div>
+                      </div>
+                    </div>
+                    <span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size: 11px;">Đã đính kèm</span>
+                  </div>
+                @else
+                  <div class="alert alert-warning py-1.5 px-2.5 mb-2 border border-warning-subtle text-muted" style="font-size: 12px;">
+                    <i class="fa fa-exclamation-triangle text-warning me-1"></i> Chưa đính kèm giấy phép kinh doanh.
+                  </div>
+                @endif
+
+                {{-- Nút chọn tệp ảnh mới hoặc dán link ảnh --}}
+                <div class="d-flex flex-column gap-2">
+                  <div>
+                    <label for="business_license_file" class="small text-muted mb-0.5 d-block" style="font-size: 11.5px;">
+                      <i class="fa fa-upload me-1"></i> Tải tệp ảnh/scan GPKD (JPG, PNG, PDF tối đa 5MB):
+                    </label>
+                    <input type="file" id="business_license_file" name="business_license_file" class="tw-input py-1 px-2" style="font-size: 12px; background: #fff;" accept="image/*,.pdf">
+                    <p class="invalid-feedback d-block small mt-0.5 text-danger" id="license_file_feedback"></p>
+                  </div>
+                  <div>
+                    <label for="business_license_url" class="small text-muted mb-0.5 d-block" style="font-size: 11.5px;">
+                      <i class="fa fa-link me-1"></i> Hoặc link ảnh GPKD trực tuyến:
+                    </label>
+                    <input type="url" id="business_license_url" name="business_license_url" class="tw-input py-1 px-2" style="font-size: 12px;" 
+                           value="{{ Str::startsWith($user->business_license, 'http') ? $user->business_license : '' }}"
+                           placeholder="https://example.com/anh-giay-phep.jpg">
+                    <p class="invalid-feedback d-block small mt-0.5 text-danger" id="license_url_feedback"></p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="row g-3 mb-3">
               <div class="col-md-6 tw-form-group">
                 <label for="company_industry">Lĩnh vực hoạt động</label>
                 <select class="tw-input" id="company_industry" name="company_industry">
                   <option value="">Chọn lĩnh vực chính</option>
                   @php
-                    $industries = [
-                      'Công nghệ thông tin / Phần mềm', 'Thương mại điện tử / Bán lẻ',
-                      'Tài chính / Ngân hàng / Bảo hiểm', 'Marketing / Truyền thông / Quảng cáo',
-                      'Sản xuất / Vận tải / Logistics', 'Giáo dục / Đào tạo',
-                      'Bất động sản / Xây dựng', 'Dịch vụ / Khách sạn / Du lịch',
-                      'Y tế / Chăm sóc sức khỏe', 'Khác'
-                    ];
+                    $selectedIndustry = old('company_industry', $user->company_industry);
+                    $industries = isset($careers) && $careers->isNotEmpty()
+                      ? $careers->pluck('name')->unique()->values()->all()
+                      : [];
+                    if (!empty($selectedIndustry) && !in_array($selectedIndustry, $industries, true)) {
+                      array_unshift($industries, $selectedIndustry);
+                    }
                   @endphp
                   @foreach ($industries as $ind)
-                    <option value="{{ $ind }}" {{ (old('company_industry', $user->company_industry) == $ind) ? 'selected' : '' }}>{{ $ind }}</option>
+                    <option value="{{ $ind }}" {{ ($selectedIndustry == $ind) ? 'selected' : '' }}>{{ $ind }}</option>
                   @endforeach
                 </select>
               </div>
@@ -358,6 +424,12 @@
         success: function(response) {
           if (response.status == true) {
             $("#company_name").removeClass('is-invalid').siblings('p').html('');
+            $("#tax_code").removeClass('is-invalid');
+            $("#tax_code_feedback").html('');
+            $("#business_license_file").removeClass('is-invalid');
+            $("#license_file_feedback").html('');
+            $("#business_license_url").removeClass('is-invalid');
+            $("#license_url_feedback").html('');
             window.location.href = "{{ route('account.profile') }}";
           } else {
             var errors = response.errors;
@@ -365,6 +437,27 @@
               $("#company_name").addClass('is-invalid').siblings('p').html(errors.company_name);
             } else {
               $("#company_name").removeClass('is-invalid').siblings('p').html('');
+            }
+            if (errors.tax_code) {
+              $("#tax_code").addClass('is-invalid');
+              $("#tax_code_feedback").html(errors.tax_code);
+            } else {
+              $("#tax_code").removeClass('is-invalid');
+              $("#tax_code_feedback").html('');
+            }
+            if (errors.business_license_file) {
+              $("#business_license_file").addClass('is-invalid');
+              $("#license_file_feedback").html(errors.business_license_file);
+            } else {
+              $("#business_license_file").removeClass('is-invalid');
+              $("#license_file_feedback").html('');
+            }
+            if (errors.business_license_url) {
+              $("#business_license_url").addClass('is-invalid');
+              $("#license_url_feedback").html(errors.business_license_url);
+            } else {
+              $("#business_license_url").removeClass('is-invalid');
+              $("#license_url_feedback").html('');
             }
           }
         }

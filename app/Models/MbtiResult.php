@@ -2,12 +2,13 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\UnescapedJson;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class MbtiResult extends Model
 {
-    use HasFactory;
+    use HasFactory, UnescapedJson;
 
     protected $table = 'mbti_results';
 

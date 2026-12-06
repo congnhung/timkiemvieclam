@@ -215,8 +215,8 @@ html { scroll-behavior: smooth; }
 .tw-navbar { width: 100%; position: relative; }
 .tw-nav-inner {
   display: flex; align-items: center; justify-content: space-between;
-  height: 60px;
-  max-width: 1320px; margin: 0 auto; padding: 0 var(--sp-6);
+  height: 60px; gap: 12px;
+  max-width: 1360px; margin: 0 auto; padding: 0 16px;
   position: relative;
 }
 .tw-logo {
@@ -240,18 +240,18 @@ html { scroll-behavior: smooth; }
 }
 .tw-hamburger span { display: block; width: 20px; height: 2px; background: #fff; border-radius: 2px; }
 
-.tw-nav-collapse { display: flex !important; align-items: center; flex: 1; }
+.tw-nav-collapse { display: flex !important; align-items: center; flex: 1; min-width: 0; }
 .tw-header span {
   font-size: inherit;
 }
 .tw-nav-links {
-  display: flex; align-items: center; gap: 6px;
-  list-style: none; margin: 0 0 0 20px; padding: 0; flex: 1;
+  display: flex; align-items: center; gap: 2px;
+  list-style: none; margin: 0 0 0 12px; padding: 0; flex: 1; min-width: 0;
 }
 .tw-nav-link {
   display: inline-flex;
   align-items: center;
-  padding: 7px 14px;
+  padding: 6px 10px;
   border-radius: 20px;
   font-family: var(--font) !important;
   font-size: 13px !important;
@@ -424,32 +424,38 @@ html { scroll-behavior: smooth; }
 }
 
 /* Nav Actions on the right */
-.tw-nav-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+.tw-nav-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 
 /* Bell icon (Thông báo) */
 .tw-nav-bell {
-  width: 38px; height: 38px; border-radius: 50%;
+  width: 34px; height: 34px; border-radius: 50%;
   display: inline-flex; align-items: center; justify-content: center;
   color: #ffffff; background: rgba(255, 255, 255, 0.12);
-  text-decoration: none; font-size: 16px; transition: all 0.15s; position: relative;
+  text-decoration: none; font-size: 15px; transition: all 0.15s; position: relative; flex-shrink: 0;
 }
 .tw-nav-bell:hover { background: rgba(255, 255, 255, 0.22); color: #fff; }
 
 /* User Profile Pill & Dropdown (Matching Image 3) */
 .tw-user-pill {
-  display: inline-flex; align-items: center; gap: 8px;
-  padding: 3px 12px 3px 4px; background: #ffffff;
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 3px 10px 3px 4px; background: #ffffff;
   color: #1e293b !important; border-radius: 999px;
   text-decoration: none; font-weight: 600; font-size: 13px;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12); transition: all 0.15s;
+  white-space: nowrap;
 }
 .tw-user-pill:hover { background: #f8fafc; transform: translateY(-1px); }
 .tw-user-pill-avatar {
-  width: 32px; height: 32px; border-radius: 50%; object-fit: cover;
-  border: 1.5px solid #e2e8f0;
+  width: 30px; height: 30px; border-radius: 50%; object-fit: cover;
+  border: 1.5px solid #e2e8f0; flex-shrink: 0;
 }
 .tw-user-pill-name {
-  max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  max-width: 105px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+@media (max-width: 1280px) and (min-width: 992px) {
+  .tw-nav-link { padding: 6px 8px; font-size: 12.5px !important; }
+  .tw-user-pill-name { max-width: 84px; }
+  .tw-nav-actions { gap: 6px; }
 }
 .tw-user-pill-caret {
   font-size: 10px; color: #00b14f; margin-left: 2px;
@@ -1461,9 +1467,13 @@ html.dark .tw-btn-chat-ntd:hover {
 .tw-badge-type { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
 .tw-badge-salary { background: #fef3c7; color: #92400e; border-color: #fde68a; font-weight: 600; }
 
-.tw-job-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 14px; flex: 1; }
+.tw-job-tags {
+  display: flex; flex-wrap: wrap; align-items: flex-start; align-content: flex-start;
+  gap: 6px; margin-bottom: 12px;
+}
 .tw-job-tag {
-  font-size: 11px; padding: 2px 8px; border-radius: 999px;
+  display: inline-flex; align-items: center; line-height: 1.35; height: fit-content; white-space: nowrap;
+  font-size: 11.5px; padding: 3px 10px; border-radius: 999px;
   background: #f8fafc; border: 1px solid #e2e8f0; color: #64748b;
   text-decoration: none; transition: all 0.15s;
 }

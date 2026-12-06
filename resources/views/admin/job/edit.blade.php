@@ -118,7 +118,9 @@
                 @enderror"
                   name="experience" id="experience">
                   <option value="">Vui lòng chọn kinh nghiệm</option>
-                  <option value="1" {{ $job->experience == 1 ? 'selected' : '' }}>1 năm</option>
+                  <option value="none" {{ in_array(mb_strtolower(trim((string) $job->experience), 'UTF-8'), ['0', 'none', 'không yêu cầu', 'không yêu cầu kinh nghiệm']) ? 'selected' : '' }}>Không yêu cầu kinh nghiệm</option>
+                  <option value="under_1" {{ in_array(mb_strtolower(trim((string) $job->experience), 'UTF-8'), ['under_1', 'dưới 1 năm']) ? 'selected' : '' }}>Dưới 1 năm</option>
+                  <option value="1" {{ (string) $job->experience === '1' || mb_strtolower(trim((string) $job->experience), 'UTF-8') === '1 năm' ? 'selected' : '' }}>1 năm</option>
                   <option value="2" {{ $job->experience == 2 ? 'selected' : '' }}>2 năm</option>
                   <option value="3" {{ $job->experience == 3 ? 'selected' : '' }}>3 năm</option>
                   <option value="4" {{ $job->experience == 4 ? 'selected' : '' }}>4 năm</option>

@@ -31,6 +31,7 @@ class HomeController extends Controller
         $featureJobs = Job::where('status', 1)
             ->where('isFeatured', 1)
             ->with('jobType', 'user')
+            ->orderByRaw("CASE WHEN expiration_date IS NOT NULL AND DATE(expiration_date) < CURDATE() THEN 1 ELSE 0 END ASC")
             ->orderBy('created_at', 'DESC')
             ->take(6)
             ->get()
@@ -45,6 +46,7 @@ class HomeController extends Controller
 
         $latesJobs = Job::where('status', 1)
             ->with('jobType', 'user')
+            ->orderByRaw("CASE WHEN expiration_date IS NOT NULL AND DATE(expiration_date) < CURDATE() THEN 1 ELSE 0 END ASC")
             ->orderBy('created_at', 'DESC')
             ->take(6)
             ->get()

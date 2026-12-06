@@ -102,4 +102,14 @@ class User extends Authenticatable
     {
         return $this->company?->company_facebook;
     }
+
+    public function getTaxCodeAttribute()
+    {
+        return $this->company?->tax_code;
+    }
+
+    public function getBusinessLicenseAttribute()
+    {
+        return $this->company?->business_license;
+    }
 }

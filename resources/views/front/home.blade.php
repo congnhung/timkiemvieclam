@@ -591,6 +591,15 @@ $getCareerIcon = function($name) {
                   <i class="fa fa-building-o me-1 text-muted"></i> {{ Str::words(strip_tags($job->company_name), 6) }}
                 </div>
                 <div class="tw-job-meta mb-0">
+                  @php
+                    $homeJobExpired = !empty($job->expiration_date)
+                      && \Carbon\Carbon::today()->diffInDays(\Carbon\Carbon::parse($job->expiration_date)->startOfDay(), false) < 0;
+                  @endphp
+                  @if($homeJobExpired)
+                    <span class="tw-job-badge" style="background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; font-weight: 700;">
+                      <i class="fa fa-ban"></i> Đã hết hạn
+                    </span>
+                  @endif
                   @if(!empty($job->province))
                     <span class="tw-job-badge tw-badge-loc">
                       <i class="fa fa-map-marker"></i> {{ $job->province }}
@@ -674,6 +683,15 @@ $getCareerIcon = function($name) {
                 <i class="fa fa-building-o me-1 text-muted"></i> {{ Str::words(strip_tags($job->company_name), 6) }}
               </div>
               <div class="tw-job-meta mb-0">
+                @php
+                  $latestJobExpired = !empty($job->expiration_date)
+                    && \Carbon\Carbon::today()->diffInDays(\Carbon\Carbon::parse($job->expiration_date)->startOfDay(), false) < 0;
+                @endphp
+                @if($latestJobExpired)
+                  <span class="tw-job-badge" style="background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; font-weight: 700;">
+                    <i class="fa fa-ban"></i> Đã hết hạn
+                  </span>
+                @endif
                 @if(!empty($job->province))
                   <span class="tw-job-badge tw-badge-loc">
                     <i class="fa fa-map-marker"></i> {{ $job->province }}

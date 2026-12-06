@@ -8,7 +8,28 @@
   @include('front.cv.partials.cv_styles')
 
   <style>
-    .cv-preview-toolbar span { font-size: inherit; }
+    .cv-preview-toolbar {
+      font-family: 'Lexend', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+    }
+    .cv-preview-toolbar span { font-size: inherit !important; }
+    .cv-preview-toolbar .btn {
+      font-family: inherit !important;
+      font-size: 13px !important;
+      font-weight: 600 !important;
+      height: 34px !important;
+      padding: 0 13px !important;
+      border-radius: 8px !important;
+      line-height: 1 !important;
+      display: inline-flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      gap: 6px;
+      white-space: nowrap;
+    }
+    .cv-preview-toolbar .btn i {
+      font-size: 12.5px !important;
+      margin: 0 !important;
+    }
     .cv-sheet-wrapper {
       background: #475569;
       padding: 28px 16px 48px;

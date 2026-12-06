@@ -12,18 +12,18 @@
         <input type="hidden" name="status" value="{{ request('status') }}">
       @endif
       <div class="col">
-        <input type="text" class="form-control" name="keyword"
+        <input type="text" class="form-control form-control-sm" name="keyword"
           placeholder="Tìm theo tin đăng, công ty, người báo cáo..."
-          value="{{ request('keyword') }}" style="min-width: 260px;">
+          value="{{ request('keyword') }}" style="min-width: 230px;">
       </div>
       <div class="col">
-        <button type="submit" class="btn btn-success">
+        <button type="submit" class="btn btn-sm btn-success">
           <i class="ti ti-search me-1"></i>Tìm kiếm
         </button>
       </div>
       @if (request()->filled('keyword') || (request()->filled('status') && request('status') !== 'all'))
         <div class="col">
-          <a href="{{ route('admin.reports') }}" class="btn btn-outline-secondary">Xóa lọc</a>
+          <a href="{{ route('admin.reports') }}" class="btn btn-sm btn-outline-secondary">Xóa lọc</a>
         </div>
       @endif
     </form>
@@ -75,13 +75,13 @@
               <table class="table table-hover align-middle mb-0">
                 <thead class="table-light">
                   <tr>
-                    <th class="ps-3" style="width: 50px;">#</th>
-                    <th style="min-width: 240px;">Tin bị báo cáo & Nhà tuyển dụng</th>
-                    <th style="min-width: 260px;">Lý do & Nội dung phản ánh</th>
-                    <th style="min-width: 170px;">Người báo cáo</th>
-                    <th style="width: 140px;">Trạng thái</th>
-                    <th style="width: 120px;">Thời gian</th>
-                    <th class="text-end pe-3" style="min-width: 300px;">Thao tác xử lý nhanh</th>
+                    <th class="ps-3" style="width: 38px;">#</th>
+                    <th style="min-width: 170px;">Tin bị báo cáo</th>
+                    <th style="min-width: 190px;">Lý do & Nội dung</th>
+                    <th style="min-width: 145px;">Người báo cáo</th>
+                    <th style="width: 1%;">Trạng thái</th>
+                    <th style="width: 1%;">Thời gian</th>
+                    <th class="text-end pe-3" style="min-width: 195px;">Thao tác xử lý</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -94,7 +94,7 @@
                         <div class="d-flex flex-wrap align-items-center gap-1.5">
                           @if ($report->job && $report->job_id)
                             <a href="{{ route('admin.edit.job', $report->job_id) }}"
-                              class="fw-bold text-dark text-decoration-none hover-primary fs-14"
+                              class="fw-bold text-dark text-decoration-none hover-primary fs-13"
                               title="Mở trang duyệt tin trong Admin">
                               {{ $report->job_title }}
                             </a>
@@ -142,16 +142,16 @@
                         <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1 mb-1 fw-semibold">
                           <i class="ti ti-flag me-1"></i>{{ $report->reason }}
                         </span>
-                        <div class="text-dark fs-12 mt-1" style="max-width: 340px; white-space: pre-line; line-height: 1.45;">{{ $report->details }}</div>
+                        <div class="text-dark fs-12 mt-1" style="max-width: 240px; white-space: pre-line; line-height: 1.45;">{{ $report->details }}</div>
                       </td>
 
                       {{-- Người báo cáo --}}
                       <td>
-                        <div class="fw-semibold text-dark fs-13">
+                        <div class="fw-semibold text-dark fs-13 text-nowrap">
                           <i class="ti ti-user me-1 text-secondary"></i>{{ $report->reporter_name }}
                         </div>
                         @if (!empty($report->reporter_email))
-                          <div class="fs-12 text-muted mt-0.5">
+                          <div class="fs-12 text-muted mt-0.5 text-nowrap">
                             <a href="mailto:{{ $report->reporter_email }}" class="text-muted text-decoration-none">
                               <i class="ti ti-mail me-1"></i>{{ $report->reporter_email }}
                             </a>
@@ -160,7 +160,7 @@
                       </td>
 
                       {{-- Trạng thái xử lý --}}
-                      <td>
+                      <td class="text-nowrap">
                         @if (!$report->is_resolved)
                           <span class="badge bg-warning-subtle text-warning border border-warning-subtle px-2 py-1 fw-bold">
                             <i class="ti ti-clock me-1"></i>Chờ xử lý
@@ -182,9 +182,9 @@
                       </td>
 
                       {{-- Thời gian gửi --}}
-                      <td>
-                        <div class="fs-12 text-dark">{{ \Carbon\Carbon::parse($report->created_at)->format('d/m/Y H:i') }}</div>
-                        <div class="fs-11 text-muted">{{ \Carbon\Carbon::parse($report->created_at)->diffForHumans() }}</div>
+                      <td class="text-nowrap">
+                        <div class="fs-12 text-dark">{{ \Carbon\Carbon::parse($report->created_at)->format('d/m/Y') }}</div>
+                        <div class="fs-11 text-muted">{{ \Carbon\Carbon::parse($report->created_at)->format('H:i') }} &bull; {{ \Carbon\Carbon::parse($report->created_at)->diffForHumans() }}</div>
                       </td>
 
                       {{-- Thao tác 1-click --}}

@@ -218,6 +218,7 @@
   </script>
 
   @include('front.layouts.support_report_widget')
+  @include('front.layouts.ai_chat_widget')
   @include('front.layouts.chat_widget')
 
   {{-- Global Theme (Sáng/Tối) and Language (VI/EN/ZH) Manager --}}
@@ -229,7 +230,7 @@
         fontName: 'Lexend',
         nav_jobs: 'Việc làm',
         nav_tools: 'Công cụ',
-        nav_handbook: 'Cẩm nang nghề nghiệp',
+        nav_handbook: 'Cẩm nang',
         nav_hrnexus: 'HR Nexus',
         nav_north: 'Miền Bắc',
         nav_login: 'Đăng nhập',
@@ -437,6 +438,7 @@
     });
   </script>
 
+  @include('partials.realtime_pusher')
   @yield('customJs')
 </body>
 

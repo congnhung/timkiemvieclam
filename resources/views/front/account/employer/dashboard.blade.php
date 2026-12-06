@@ -101,39 +101,87 @@
   </div>
 </div>
 
-{{-- Row 2: 7-Day Bar Chart + Conversion Funnel --}}
+{{-- Row 2: Applications Bar Chart (Selectable Time Range) + Conversion Funnel --}}
 <div class="row g-4 mb-4">
   <div class="col-lg-7">
-    <div class="tw-saas-card h-100">
-      <div class="d-flex justify-content-between align-items-center mb-3">
-        <div>
-          <h6 class="fw-bold text-dark mb-0">Lượng CV ứng tuyển 7 ngày gần nhất</h6>
-          <small class="text-muted">Thống kê tự động theo thời gian thực</small>
+    <div class="tw-saas-card h-100 d-flex flex-column justify-content-between">
+      <div>
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+          <div>
+            <h6 class="fw-bold text-dark mb-0">Lượng CV ứng tuyển ({{ $chartRangeTitle ?? '7 ngày gần nhất' }})</h6>
+            <small class="text-muted">
+              Tổng <strong class="text-dark">{{ $chartPeriodTotal ?? 0 }}</strong> hồ sơ trong khoảng thời gian đã chọn
+            </small>
+          </div>
+          <form id="cvChartRangeForm" action="{{ route('employer.dashboard') }}" method="GET" class="d-flex align-items-center gap-2">
+            <select name="range" id="cvChartRangeSelect" class="form-select form-select-sm" style="width: auto; min-width: 155px; font-size: 12.5px; border-radius: 8px;">
+              <option value="7d" {{ ($chartRange ?? '7d') === '7d' ? 'selected' : '' }}>7 ngày gần nhất</option>
+              <option value="14d" {{ ($chartRange ?? '') === '14d' ? 'selected' : '' }}>14 ngày gần nhất</option>
+              <option value="30d" {{ ($chartRange ?? '') === '30d' ? 'selected' : '' }}>30 ngày gần nhất</option>
+              <option value="month" {{ ($chartRange ?? '') === 'month' ? 'selected' : '' }}>Tháng này</option>
+              <option value="6m" {{ ($chartRange ?? '') === '6m' ? 'selected' : '' }}>6 tháng gần nhất</option>
+              <option value="12m" {{ ($chartRange ?? '') === '12m' ? 'selected' : '' }}>12 tháng gần nhất</option>
+              <option value="custom" {{ ($chartRange ?? '') === 'custom' ? 'selected' : '' }}>Tùy chọn ngày...</option>
+            </select>
+          </form>
         </div>
+
+        <form id="cvChartCustomForm" action="{{ route('employer.dashboard') }}" method="GET"
+          class="p-2 rounded-3 bg-light border mb-3 align-items-center flex-wrap gap-2 {{ ($chartRange ?? '7d') === 'custom' ? 'd-flex' : 'd-none' }}"
+          style="font-size: 12.5px;">
+          <input type="hidden" name="range" value="custom">
+          <div class="d-flex align-items-center gap-1">
+            <span class="text-muted">Từ</span>
+            <input type="date" name="from_date" class="form-control form-control-sm" value="{{ $chartFromDate ?? '' }}" max="{{ date('Y-m-d') }}" required style="width: auto; font-size: 12px;">
+          </div>
+          <div class="d-flex align-items-center gap-1">
+            <span class="text-muted">đến</span>
+            <input type="date" name="to_date" class="form-control form-control-sm" value="{{ $chartToDate ?? '' }}" max="{{ date('Y-m-d') }}" required style="width: auto; font-size: 12px;">
+          </div>
+          <button type="submit" class="btn btn-sm text-white fw-semibold px-3" style="background: #00b14f; font-size: 12px;">
+            Xem thống kê
+          </button>
+        </form>
       </div>
+
       @php
+        $chartItems = $dailyChart ?? [];
+        $barCount = count($chartItems);
         $maxDay = 1;
-        foreach (($dailyChart ?? []) as $dc) {
+        foreach ($chartItems as $dc) {
           if ($dc['count'] > $maxDay) $maxDay = $dc['count'];
         }
+        $isDense = $barCount > 14;
+        $labelStep = $barCount > 20 ? 3 : ($barCount > 12 ? 2 : 1);
       @endphp
-      <div class="d-flex align-items-end justify-content-between gap-2 pt-3 pb-1 px-2" style="height: 175px; border-bottom: 1px solid #e2e8f0;">
-        @foreach (($dailyChart ?? []) as $dc)
-          @php
-            $barHeight = $dc['count'] > 0 ? max(16, round(($dc['count'] / $maxDay) * 120)) : 6;
-          @endphp
-          <div class="d-flex flex-column align-items-center flex-grow-1">
-            <span class="fw-bold mb-1" style="font-size: 11.5px; color: {{ $dc['count'] > 0 ? '#00b14f' : '#94a3b8' }};">
-              {{ $dc['count'] }}
-            </span>
-            <div style="width: 100%; max-width: 38px; height: {{ $barHeight }}px; border-radius: 6px 6px 0 0; background: {{ $dc['count'] > 0 ? 'linear-gradient(180deg, #00b14f 0%, #059669 100%)' : '#e2e8f0' }}; transition: height 0.3s ease;"></div>
+
+      <div style="overflow-x: auto;">
+        <div style="{{ $isDense ? 'min-width: 520px;' : '' }}">
+          <div class="d-flex align-items-end justify-content-between pt-3 pb-1 px-1" style="height: 175px; border-bottom: 1px solid #e2e8f0; gap: {{ $isDense ? '4px' : '8px' }};">
+            @foreach ($chartItems as $dc)
+              @php
+                $barHeight = $dc['count'] > 0 ? max(16, round(($dc['count'] / $maxDay) * 120)) : 6;
+                $tooltipText = ($dc['full_label'] ?? $dc['label']) . ': ' . $dc['count'] . ' hồ sơ';
+              @endphp
+              <div class="d-flex flex-column align-items-center flex-grow-1" title="{{ $tooltipText }}" style="min-width: 0;">
+                <span class="fw-bold mb-1" style="font-size: {{ $isDense ? '10px' : '11.5px' }}; color: {{ $dc['count'] > 0 ? '#00b14f' : '#94a3b8' }};">
+                  {{ ($isDense && $dc['count'] === 0) ? '' : $dc['count'] }}
+                </span>
+                <div style="width: 100%; max-width: {{ $isDense ? '18px' : '38px' }}; height: {{ $barHeight }}px; border-radius: 5px 5px 0 0; background: {{ $dc['count'] > 0 ? 'linear-gradient(180deg, #00b14f 0%, #059669 100%)' : '#e2e8f0' }}; transition: height 0.3s ease;"></div>
+              </div>
+            @endforeach
           </div>
-        @endforeach
-      </div>
-      <div class="d-flex justify-content-between gap-2 pt-2 px-2">
-        @foreach (($dailyChart ?? []) as $dc)
-          <div class="text-center text-muted flex-grow-1" style="font-size: 11.5px;">{{ $dc['label'] }}</div>
-        @endforeach
+          <div class="d-flex justify-content-between pt-2 px-1" style="gap: {{ $isDense ? '4px' : '8px' }};">
+            @foreach ($chartItems as $idx => $dc)
+              @php
+                $showLabel = ($idx % $labelStep === 0) || ($idx === $barCount - 1);
+              @endphp
+              <div class="text-center text-muted flex-grow-1" style="font-size: {{ $isDense ? '10px' : '11.5px' }}; min-width: 0; white-space: nowrap;" title="{{ $dc['full_label'] ?? $dc['label'] }}">
+                {{ $showLabel ? $dc['label'] : '' }}
+              </div>
+            @endforeach
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -208,7 +256,12 @@
           @foreach ($upcomingInterviews as $iv)
             <div class="p-3 rounded-3 border" style="background: #f8fafc; border-color: #e2e8f0 !important;">
               <div class="d-flex justify-content-between align-items-center mb-1">
-                <strong class="text-dark" style="font-size: 13.5px;">{{ $iv->user->fullname ?? 'Ứng viên' }}</strong>
+                <div>
+                  <strong class="text-dark" style="font-size: 13.5px;">{{ $iv->user->fullname ?? 'Ứng viên' }}</strong>
+                  <span class="badge rounded-pill ms-1" style="background: #ede9fe; color: #6d28d9; font-size: 10.5px;">
+                    Vòng {{ $iv->current_round_number }}
+                  </span>
+                </div>
                 <span class="badge rounded-pill" style="background: #e0f2fe; color: #0369a1; font-size: 11px;">
                   {{ \Carbon\Carbon::parse($iv->interview_date)->format('H:i - d/m/Y') }}
                 </span>
@@ -294,4 +347,26 @@
     </div>
   </div>
 </div>
+@endsection
+
+@section('customJs')
+<script>
+  (function () {
+    var select = document.getElementById('cvChartRangeSelect');
+    var rangeForm = document.getElementById('cvChartRangeForm');
+    var customForm = document.getElementById('cvChartCustomForm');
+    if (!select || !rangeForm || !customForm) return;
+
+    select.addEventListener('change', function () {
+      if (select.value === 'custom') {
+        customForm.classList.remove('d-none');
+        customForm.classList.add('d-flex');
+      } else {
+        customForm.classList.add('d-none');
+        customForm.classList.remove('d-flex');
+        rangeForm.submit();
+      }
+    });
+  })();
+</script>
 @endsection

@@ -138,23 +138,47 @@
             <h6 class="fw-bold text-dark mb-3" style="font-size: 14.5px;">Biểu đồ 4 xu hướng tính cách</h6>
             <div id="resAxesBars" class="d-flex flex-column gap-3 mb-3"></div>
             <div class="p-3 rounded-3" style="background:#f0fdf4; border:1px solid #bbf7d0;">
-              <div class="fw-bold text-success mb-1" style="font-size: 13px;"><i class="fa fa-star me-1"></i> Ngành nghề phù hợp nhất:</div>
+              <div class="fw-bold text-success mb-1" id="resCareersLabel" style="font-size: 13px;"><i class="fa fa-star me-1"></i> Ngành nghề phù hợp nhất:</div>
               <div id="resCareersTags" class="d-flex flex-wrap gap-1.5" style="gap:6px;"></div>
             </div>
           </div>
         </div>
       </div>
 
-      {{-- Matched Real Jobs from TopWork --}}
+      {{-- Personalized AI Career Analysis Card --}}
+      <div class="mbti-card mb-4" style="background: linear-gradient(135deg, #f0fdf4 0%, #f0f9ff 100%); border-color: #bbf7d0;">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 pb-2 border-bottom">
+          <div class="d-flex align-items-center gap-2">
+            <span class="d-inline-flex align-items-center justify-content-center rounded-circle text-white" style="width: 34px; height: 34px; background: #00b14f;">
+              <i class="fa fa-magic"></i>
+            </span>
+            <div>
+              <h5 class="fw-bold text-dark mb-0" style="font-size: 15.5px;">Phân tích hướng nghiệp cá nhân hóa bằng AI</h5>
+              <div class="text-muted" style="font-size: 12px;">Kết hợp 4 trục điểm MBTI, kỹ năng CV của bạn và danh mục ngành nghề đang tuyển</div>
+            </div>
+          </div>
+          <span id="resAiSourceBadge" class="badge rounded-pill" style="background: #dcfce7; color: #047857; font-size: 11.5px; padding: 5px 12px;">
+            Đang phân tích...
+          </span>
+        </div>
+        <div id="resAiAnalysisBox" class="text-dark" style="font-size: 13.8px; line-height: 1.7; white-space: pre-line;">
+          <div class="d-flex align-items-center gap-2 text-muted py-2">
+            <span class="spinner-border spinner-border-sm text-success"></span>
+            <span>Google Gemini AI đang phân tích hồ sơ tính cách và định hướng nghề nghiệp thực tế cho bạn...</span>
+          </div>
+        </div>
+      </div>
+
+      {{-- Matched Real Jobs --}}
       <div class="mbti-card">
-        <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 pb-2 border-bottom">
           <div>
             <h5 class="fw-bold text-dark mb-0" style="font-size: 16.5px;">
-              <i class="fa fa-briefcase text-success me-1"></i> Việc làm TopWork gợi ý cho nhóm <span id="resCodeJobs" class="text-success"></span>
+              <i class="fa fa-briefcase text-success me-1"></i> Việc làm gợi ý cho nhóm <span id="resCodeJobs" class="text-success"></span>
             </h5>
-            <div class="text-muted" style="font-size: 12.5px;">Được lọc tự động từ danh sách tin tuyển dụng đang mở trên hệ thống</div>
+            <div class="text-muted" id="resJobsSubtitle" style="font-size: 12.5px;">Đang lọc tự động từ toàn bộ danh sách tin tuyển dụng đang mở trên hệ thống...</div>
           </div>
-          <a href="{{ route('jobs') }}" class="btn btn-sm btn-outline-success rounded-pill px-3 fw-semibold" style="font-size:12px;">
+          <a href="{{ route('jobs') }}" id="resViewAllJobsBtn" class="btn btn-sm btn-outline-success rounded-pill px-3 fw-semibold" style="font-size:12px;">
             Xem tất cả việc làm &rarr;
           </a>
         </div>
@@ -313,6 +337,15 @@ function showSavedResult(code, scores) {
   showResultUI(code, safeScores, false);
 }
 
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
 function showResultUI(code, scores, shouldSave) {
   const prof = MBTI_PROFILES[code] || MBTI_PROFILES.INTJ;
 
@@ -343,11 +376,33 @@ function showResultUI(code, scores, shouldSave) {
     </div>
   `).join('');
 
+  const careersLabel = document.getElementById('resCareersLabel');
+  if (careersLabel) careersLabel.innerHTML = '<i class="fa fa-star me-1"></i> Ngành nghề phù hợp nhất:';
   document.getElementById('resCareersTags').innerHTML = prof.careers.map(c =>
-    `<span class="badge bg-white text-dark border fw-semibold" style="font-size:12px; padding:6px 10px;">${c}</span>`
+    `<span class="badge bg-white text-dark border fw-semibold" style="font-size:12px; padding:6px 10px;">${escapeHtml(c)}</span>`
   ).join('');
 
-  // Fetch matching real jobs from TopWork (and persist result if logged in & fresh test)
+  // Reset AI analysis & matched jobs loading states
+  const aiBox = document.getElementById('resAiAnalysisBox');
+  const aiBadge = document.getElementById('resAiSourceBadge');
+  const jobsSub = document.getElementById('resJobsSubtitle');
+  const viewAllBtn = document.getElementById('resViewAllJobsBtn');
+  const wrap = document.getElementById('resMatchedJobs');
+
+  if (aiBadge) aiBadge.textContent = 'Đang phân tích...';
+  if (aiBox) {
+    aiBox.innerHTML = '<div class="d-flex align-items-center gap-2 text-muted py-2"><span class="spinner-border spinner-border-sm text-success"></span><span>Google Gemini AI đang phân tích hồ sơ tính cách và đối chiếu danh mục ngành nghề thực tế...</span></div>';
+  }
+  if (jobsSub) jobsSub.textContent = 'Đang lọc tự động từ toàn bộ danh sách tin tuyển dụng đang mở trên hệ thống...';
+  if (viewAllBtn) {
+    viewAllBtn.href = '{{ route('jobs') }}';
+    viewAllBtn.innerHTML = 'Xem tất cả việc làm &rarr;';
+  }
+  if (wrap) {
+    wrap.innerHTML = '<div class="col-12 text-center py-4 text-muted"><span class="spinner-border spinner-border-sm text-success me-2"></span>Đang tìm việc làm phù hợp...</div>';
+  }
+
+  // Fetch dynamic AI career matching + ranked real jobs (and persist result when taking new test)
   fetch('{{ route('tools.mbtiSubmit') }}', {
     method: 'POST',
     headers: {
@@ -360,37 +415,104 @@ function showResultUI(code, scores, shouldSave) {
       personality_name: prof.name,
       scores: scores,
       careers: prof.careers,
-      keywords: prof.keywords
+      keywords: prof.keywords,
+      save: !!shouldSave
     })
   })
   .then(r => r.json())
   .then(res => {
-    const wrap = document.getElementById('resMatchedJobs');
+    // Cập nhật thẻ ngành nghề thật từ bảng `careers` do AI đề xuất (bấm được sang trang lọc việc làm)
+    if (Array.isArray(res.matched_careers) && res.matched_careers.length > 0) {
+      if (careersLabel) {
+        careersLabel.innerHTML = '<i class="fa fa-star me-1"></i> Nhóm ngành nghề phù hợp trên hệ thống (bấm để xem việc):';
+      }
+      document.getElementById('resCareersTags').innerHTML = res.matched_careers.map(c => {
+        const countTag = (typeof c.jobs_count === 'number' && c.jobs_count > 0)
+          ? ` <span style="color:#047857; font-weight:700;">(${c.jobs_count} tin)</span>`
+          : '';
+        return `<a href="${escapeHtml(c.url)}" class="badge bg-white text-dark border fw-semibold text-decoration-none" style="font-size:12px; padding:6px 11px; border-color:#86efac !important;">${escapeHtml(c.name)}${countTag}</a>`;
+      }).join('');
+    }
+
+    if (aiBox && res.ai_analysis) {
+      aiBox.textContent = res.ai_analysis;
+    }
+    if (aiBadge) {
+      aiBadge.textContent = (res.ai_source === 'gemini')
+        ? 'Google Gemini AI'
+        : 'AI Định hướng nghề nghiệp';
+    }
+
+    const totalMatched = Number(res.total_matched_jobs || 0);
+    const shownCount = (res.jobs && res.jobs.length) ? res.jobs.length : 0;
+
+    if (jobsSub) {
+      if (totalMatched > 0) {
+        const rankNote = res.has_cv ? ', đã xếp hạng theo độ khớp CV của bạn' : '';
+        jobsSub.textContent = `Tìm thấy ${totalMatched} việc làm phù hợp trên toàn hệ thống (hiển thị ${shownCount} tin ưu tiên hàng đầu${rankNote})`;
+      } else {
+        jobsSub.textContent = 'Gợi ý các tin tuyển dụng mới nổi bật đang mở trên hệ thống';
+      }
+    }
+
+    if (viewAllBtn) {
+      viewAllBtn.href = res.view_all_url || '{{ route('jobs') }}';
+      viewAllBtn.innerHTML = totalMatched > 0
+        ? `Xem tất cả ${totalMatched} việc làm phù hợp &rarr;`
+        : 'Xem tất cả việc làm &rarr;';
+    }
+
     if (res.status && res.jobs && res.jobs.length) {
-      wrap.innerHTML = res.jobs.map(j => `
+      wrap.innerHTML = res.jobs.map(j => {
+        let matchBadge = '';
+        if (j.match_score !== null && j.match_score !== undefined) {
+          const sc = Number(j.match_score);
+          const style = sc >= 75
+            ? 'background:#dcfce7; color:#047857; border:1px solid #86efac;'
+            : (sc >= 55 ? 'background:#e0f2fe; color:#0369a1; border:1px solid #bae6fd;' : 'background:#f1f5f9; color:#475569; border:1px solid #cbd5e1;');
+          matchBadge = `<span class="badge rounded-pill flex-shrink-0" style="${style} font-size:11px; padding:4px 9px; font-weight:700;">Khớp CV: ${sc}%</span>`;
+        }
+        const careerBadge = j.career_name
+          ? `<span class="badge" style="background:#eef2ff; color:#3730a3; font-size:11px;">${escapeHtml(j.career_name)}</span>`
+          : '';
+        const expiredBadge = j.is_expired
+          ? `<span class="badge" style="background:#fee2e2; color:#b91c1c; font-size:11px;">Đã hết hạn</span>`
+          : '';
+
+        return `
         <div class="col-md-6">
           <div class="p-3 rounded-3 border h-100 d-flex flex-column justify-content-between" style="background:#f8fafc;">
             <div>
-              <a href="${j.url}" class="fw-bold text-dark text-decoration-none d-block mb-1" style="font-size:14.5px;">${j.title}</a>
-              <div class="text-muted small mb-2">${j.company_name}</div>
+              <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                <a href="${escapeHtml(j.url)}" class="fw-bold text-dark text-decoration-none" style="font-size:14.5px; line-height:1.35;">${escapeHtml(j.title)}</a>
+                ${matchBadge}
+              </div>
+              <div class="text-muted small mb-2">${escapeHtml(j.company_name)}</div>
               <div class="d-flex flex-wrap gap-1.5 mb-2" style="gap:6px;">
-                <span class="badge" style="background:#fef3c7; color:#92400e; font-size:11px;">${j.salary}</span>
-                <span class="badge bg-white text-secondary border" style="font-size:11px;">${j.province}</span>
-                <span class="badge" style="background:#ecfdf5; color:#047857; font-size:11px;">${j.job_type}</span>
+                <span class="badge" style="background:#fef3c7; color:#92400e; font-size:11px;">${escapeHtml(j.salary)}</span>
+                <span class="badge bg-white text-secondary border" style="font-size:11px;">${escapeHtml(j.province)}</span>
+                <span class="badge" style="background:#ecfdf5; color:#047857; font-size:11px;">${escapeHtml(j.job_type)}</span>
+                ${careerBadge}
+                ${expiredBadge}
               </div>
             </div>
-            <a href="${j.url}" class="btn btn-sm btn-success rounded-pill fw-semibold align-self-start px-3" style="background:#00b14f; border-color:#00b14f; font-size:12px;">
-              Xem chi tiết & Ứng tuyển &rarr;
+            <a href="${escapeHtml(j.url)}" class="btn btn-sm btn-success rounded-pill fw-semibold align-self-start px-3" style="background:#00b14f; border-color:#00b14f; font-size:12px;">
+              Xem chi tiết &amp; Ứng tuyển &rarr;
             </a>
           </div>
-        </div>
-      `).join('');
+        </div>`;
+      }).join('');
     } else {
       wrap.innerHTML = '<div class="col-12 text-center text-muted py-3">Hiện chưa có việc làm khớp hoàn toàn, bạn hãy khám phá thêm tại trang Việc làm!</div>';
     }
     if (shouldSave && res.saved && typeof toastr !== 'undefined') {
       toastr.success('Đã lưu kết quả MBTI (' + code + ') vào hồ sơ của bạn!');
     }
+  })
+  .catch(() => {
+    if (aiBox) aiBox.textContent = 'Không thể kết nối máy chủ phân tích ngay lúc này. Bạn vui lòng thử lại sau giây lát.';
+    if (aiBadge) aiBadge.textContent = 'Tạm gián đoạn';
+    if (wrap) wrap.innerHTML = '<div class="col-12 text-center text-muted py-3">Không tải được danh sách việc làm gợi ý. Hãy thử làm mới trang.</div>';
   });
 }
 

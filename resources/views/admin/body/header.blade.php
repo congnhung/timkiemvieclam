@@ -1,44 +1,62 @@
 <header class="app-topbar">
   <div class="page-container topbar-menu">
-    <div class="d-flex align-items-center gap-2">
-
-      <!-- Brand Logo -->
-      <a href="index.html" class="logo">
-        <span class="logo-light">
-          <span class="logo-lg"><img src="assets/images/logo.png" alt="logo"></span>
-          <span class="logo-sm"><img src="assets/images/logo-sm.png" alt="small logo"></span>
-        </span>
-
-        <span class="logo-dark">
-          <span class="logo-lg"><img src="assets/images/logo-dark.png" alt="dark logo"></span>
-          <span class="logo-sm"><img src="assets/images/logo-sm.png" alt="small logo"></span>
-        </span>
-      </a>
-
-      <!-- Sidebar Menu Toggle Button -->
-      <button class="sidenav-toggle-button px-2">
+    <div class="d-flex align-items-center gap-3">
+      <!-- Sidebar Toggle Button -->
+      <button class="sidenav-toggle-button px-2" aria-label="Bật/tắt menu">
         <i class="ti ti-menu-deep fs-24"></i>
       </button>
 
-      <!-- Horizontal Menu Toggle Button -->
-      <button class="topnav-toggle-button px-2" data-bs-toggle="collapse" data-bs-target="#topnav-menu-content">
-        <i class="ti ti-menu-deep fs-22"></i>
-      </button>
-
-      <!-- Button Trigger Search Modal -->
-
-
-
+      <!-- Global Quick Search -->
+      <div class="ap-search-wrap">
+        <i class="ti ti-search ap-search-icon"></i>
+        <input
+          type="text"
+          id="apGlobalSearch"
+          class="ap-search-input"
+          placeholder="Tìm nhanh việc làm, ứng viên, doanh nghiệp..."
+          autocomplete="off"
+        />
+        <div id="apSearchResults" class="ap-search-results"></div>
+      </div>
     </div>
 
     <div class="d-flex align-items-center gap-2">
-
-      <!-- Search for small devices -->
-      <div class="topbar-item d-flex d-xl-none">
-        <button class="topbar-link" data-bs-toggle="modal" data-bs-target="#searchModal" type="button">
-          <i class="ti ti-search fs-22"></i>
+      <!-- Quick Export Dropdown -->
+      <div class="dropdown d-none d-md-block">
+        <button class="ap-btn-export dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+          <i class="ti ti-file-spreadsheet fs-17"></i>
+          <span>Xuất báo cáo</span>
         </button>
+        <ul class="dropdown-menu dropdown-menu-end shadow-sm border mt-2" style="min-width: 220px; border-radius: 12px;">
+          <li><h6 class="dropdown-header fs-11 text-uppercase text-muted">Xuất dữ liệu Excel (CSV)</h6></li>
+          <li>
+            <a class="dropdown-item py-2 d-flex align-items-center gap-2" href="{{ route('admin.export.jobs') }}">
+              <i class="ti ti-briefcase text-success fs-16"></i> Danh sách việc làm
+            </a>
+          </li>
+          <li>
+            <a class="dropdown-item py-2 d-flex align-items-center gap-2" href="{{ route('admin.export.employers') }}">
+              <i class="ti ti-building text-warning fs-16"></i> Danh sách nhà tuyển dụng
+            </a>
+          </li>
+          <li>
+            <a class="dropdown-item py-2 d-flex align-items-center gap-2" href="{{ route('admin.export.users') }}">
+              <i class="ti ti-users text-info fs-16"></i> Danh sách ứng viên
+            </a>
+          </li>
+          <li>
+            <a class="dropdown-item py-2 d-flex align-items-center gap-2" href="{{ route('admin.export.applications') }}">
+              <i class="ti ti-file-check text-primary fs-16"></i> Hồ sơ ứng tuyển
+            </a>
+          </li>
+        </ul>
       </div>
+
+      <!-- Light / Dark Theme Toggle -->
+      <button type="button" id="apThemeToggle" class="ap-theme-toggle" title="Chuyển chế độ Sáng / Tối">
+        <i id="apThemeIcon" class="ti ti-moon fs-19"></i>
+      </button>
+
       <!-- Notification Dropdown -->
       <div class="topbar-item">
         <div class="dropdown">
@@ -51,31 +69,41 @@
             $bellCount = max($unreadCount, $totalPending);
           @endphp
           <button class="topbar-link dropdown-toggle drop-arrow-none position-relative" data-bs-toggle="dropdown"
-            data-bs-offset="0,25" type="button" data-bs-auto-close="outside" aria-haspopup="false"
-            aria-expanded="false" title="Thông báo công việc & tài khoản cần duyệt">
-            <i class="ti ti-bell animate-ring fs-22"></i>
+            data-bs-offset="0,20" type="button" data-bs-auto-close="outside" aria-haspopup="false"
+            aria-expanded="false" title="Thông báo hệ thống">
+            <i class="ti ti-bell fs-22"></i>
             @if ($bellCount > 0)
               <span class="alert-count position-absolute">{{ $bellCount }}</span>
             @endif
           </button>
-          <div class="dropdown-menu p-0 dropdown-menu-end shadow-lg border" style="min-width: 440px; width: 450px; max-width: 95vw;">
-            <div class="p-3 border-bottom border-dashed d-flex align-items-center justify-content-between">
-              <h6 class="m-0 fs-16 fw-semibold">Thông báo hệ thống</h6>
-              <div class="d-flex gap-1">
+          <div class="dropdown-menu p-0 dropdown-menu-end shadow-lg border" style="min-width: 420px; width: 430px; max-width: 95vw; border-radius: 12px; overflow: hidden;">
+            <div class="p-3 border-bottom d-flex align-items-center justify-content-between gap-2">
+              <h6 class="m-0 fs-15 fw-semibold">Thông báo hệ thống</h6>
+              <div class="d-flex align-items-center gap-1.5">
                 @if ($headerPendingJobs > 0)
-                  <span class="badge bg-danger-subtle text-danger fs-11 px-2 py-0.5 rounded-pill fw-semibold">{{ $headerPendingJobs }} việc làm</span>
+                  <span class="badge bg-danger-subtle text-danger fs-11 px-2 py-1 rounded-pill fw-semibold">{{ $headerPendingJobs }} việc làm</span>
                 @endif
                 @if ($headerPendingEmployers > 0)
-                  <span class="badge bg-warning-subtle text-warning fs-11 px-2 py-0.5 rounded-pill fw-semibold">{{ $headerPendingEmployers }} NTD</span>
+                  <span class="badge bg-warning-subtle text-warning fs-11 px-2 py-1 rounded-pill fw-semibold">{{ $headerPendingEmployers }} NTD</span>
+                @endif
+                @if (auth()->check() && ($unreadCount > 0 || auth()->user()->notifications()->exists()))
+                  <form action="{{ route('admin.notifications.clearAll') }}" method="POST" class="d-inline m-0"
+                    onsubmit="return confirm('Bạn có chắc chắn muốn xóa TẤT CẢ thông báo hệ thống?');">
+                    @csrf
+                    @method('DELETE')
+                    <button type="submit" class="btn btn-xs btn-outline-danger py-0.5 px-2 fs-11 fw-semibold" title="Xóa tất cả thông báo">
+                      <i class="ti ti-trash me-0.5"></i>Xóa tất cả
+                    </button>
+                  </form>
                 @endif
               </div>
             </div>
-            <div class="position-relative z-2 card shadow-none rounded-0 mb-0" style="max-height: 320px;" data-simplebar>
+            <div class="position-relative z-2 card shadow-none rounded-0 mb-0 border-0" style="max-height: 320px;" data-simplebar>
               @if ($unreadCount == 0 && $totalPending == 0)
                 <div class="dropdown-item notification-item py-4 text-wrap text-center">
-                  <i class="ti ti-bell-off fs-36 text-muted d-block mb-1"></i>
+                  <i class="ti ti-bell-check fs-32 text-success d-block mb-1"></i>
                   <h6 class="fw-medium text-muted mt-2 mb-0">Không có thông báo mới</h6>
-                  <p class="fs-12 text-muted mb-0">Mọi tin việc làm & tài khoản đều đã xử lý.</p>
+                  <p class="fs-12 text-muted mb-0">Mọi tin việc làm và tài khoản đều đã được xử lý.</p>
                 </div>
               @else
                 @if ($unreadCount > 0)
@@ -102,7 +130,7 @@
                 @else
                   @php
                     $pendingJobsList = $headerPendingJobs > 0 ? \App\Models\Job::where('status', 0)->latest()->take(3)->get(['id', 'title', 'company_name', 'created_at', 'user_id']) : collect();
-                    $pendingEmployersList = $headerPendingEmployers > 0 ? \App\Models\User::where('role', 'employer')->where('status', 0)->latest()->take(3)->get(['id', 'fullname', 'email', 'mobile', 'company_name', 'created_at']) : collect();
+                    $pendingEmployersList = $headerPendingEmployers > 0 ? \App\Models\User::where('role', 'employer')->where('status', 0)->latest()->take(3)->get(['id', 'fullname', 'email', 'mobile', 'created_at']) : collect();
                   @endphp
                   @foreach ($pendingEmployersList as $pEmp)
                     <a class="text-muted dropdown-item notification-item py-2.5 px-3 border-bottom"
@@ -111,13 +139,7 @@
                         <span class="flex-grow-1">
                           <span class="badge bg-warning-subtle text-warning fs-10 px-1.5 py-0.5 me-1">NTD mới</span>
                           <b class="text-primary">{{ $pEmp->company_name ?: $pEmp->fullname }}</b>
-                          @if ($pEmp->company_name && $pEmp->fullname)
-                            <span class="text-muted fs-11">({{ $pEmp->fullname }})</span>
-                          @endif
-                          <div class="mt-1 fs-12">
-                            <span class="text-dark me-2"><i class="ti ti-phone text-success me-0.5"></i>{{ $pEmp->mobile ?: 'Chưa có SĐT' }}</span>
-                            <span class="text-muted"><i class="ti ti-mail text-secondary me-0.5"></i>{{ $pEmp->email }}</span>
-                          </div>
+                          <div class="mt-1 fs-12 text-muted">{{ $pEmp->email }}</div>
                         </span>
                         <span class="badge bg-danger-subtle text-danger fs-10 ms-2">Chờ duyệt</span>
                       </div>
@@ -140,68 +162,45 @@
               @endif
             </div>
             @if ($headerPendingEmployers > 0)
-              <a href="{{ route('admin.employer', ['status' => 0]) }}" class="dropdown-item text-center text-primary py-1.5 fw-semibold fs-12 border-top bg-light">
-                Xem NTD chờ duyệt ({{ $headerPendingEmployers }}) &rarr;
+              <a href="{{ route('admin.employer', ['status' => 0]) }}" class="dropdown-item text-center text-primary py-2 fw-semibold fs-12 border-top">
+                Xem nhà tuyển dụng chờ xác minh ({{ $headerPendingEmployers }}) &rarr;
               </a>
             @endif
             @if ($headerPendingJobs > 0)
-              <a href="{{ route('admin.job', ['status' => 0]) }}" class="dropdown-item text-center text-primary py-1.5 fw-semibold fs-12 border-top bg-light">
+              <a href="{{ route('admin.job', ['status' => 0]) }}" class="dropdown-item text-center text-primary py-2 fw-semibold fs-12 border-top">
                 Xem việc làm chờ duyệt ({{ $headerPendingJobs }}) &rarr;
               </a>
             @endif
           </div>
         </div>
       </div>
+
       <!-- User Dropdown -->
       <div class="topbar-item nav-user">
         <div class="dropdown">
-          <a class="topbar-link dropdown-toggle drop-arrow-none px-2" data-bs-toggle="dropdown" data-bs-offset="0,19"
+          <a class="topbar-link dropdown-toggle drop-arrow-none px-2" data-bs-toggle="dropdown" data-bs-offset="0,16"
             type="button" aria-haspopup="false" aria-expanded="false">
             <img
               src="{{ Auth::user()->image ? asset('admin/upload/profile/' . Auth::user()->image) : asset('admin/images/avatar-default.png') }}"
-              width="32" class="rounded-circle me-lg-2 d-flex" alt="user-image">
-            <span class="d-lg-flex flex-column gap-1 d-none">
-              <h5 class="my-0">{{ Auth::user()->fullname }}</h5>
-              <h6 class="my-0 fw-normal text-capitalize">{{ Auth::user()->role }}</h6>
+              width="34" height="34" class="rounded-circle me-lg-2 d-flex object-fit-cover border" alt="avatar">
+            <span class="d-lg-flex flex-column gap-0 d-none text-start">
+              <span class="fw-semibold fs-13 text-dark lh-sm">{{ Auth::user()->fullname ?: 'Quản trị viên' }}</span>
+              <span class="fs-11 text-muted lh-sm">Quản trị viên</span>
             </span>
-            <i class="ti ti-chevron-down d-none d-lg-block align-middle ms-2"></i>
+            <i class="ti ti-chevron-down d-none d-lg-block align-middle ms-2 text-muted"></i>
           </a>
-          <div class="dropdown-menu dropdown-menu-end">
-            <!-- item-->
-            <a href="{{ route('admin.profile') }}" class="dropdown-item">
-              <i class="ti ti-user-hexagon me-1 fs-17 align-middle"></i>
-              <span class="align-middle">Tài khoản</span>
+          <div class="dropdown-menu dropdown-menu-end shadow-sm border mt-2" style="border-radius: 12px;">
+            <a href="{{ route('admin.profile') }}" class="dropdown-item py-2">
+              <i class="ti ti-user-hexagon me-2 fs-16 align-middle"></i>
+              <span class="align-middle">Hồ sơ quản trị</span>
             </a>
-
-            <!-- item-->
-            {{-- <a href="javascript:void(0);" class="dropdown-item">
-              <i class="ti ti-wallet me-1 fs-17 align-middle"></i>
-              <span class="align-middle">Wallet : <span class="fw-semibold">$985.25</span></span>
+            <a href="{{ url('/') }}" target="_blank" class="dropdown-item py-2">
+              <i class="ti ti-world me-2 fs-16 align-middle"></i>
+              <span class="align-middle">Xem trang chủ</span>
             </a>
-
-            <!-- item-->
-            <a href="javascript:void(0);" class="dropdown-item">
-              <i class="ti ti-settings me-1 fs-17 align-middle"></i>
-              <span class="align-middle">Settings</span>
-            </a>
-
-            <!-- item-->
-            <a href="javascript:void(0);" class="dropdown-item">
-              <i class="ti ti-lifebuoy me-1 fs-17 align-middle"></i>
-              <span class="align-middle">Support</span>
-            </a>
-
             <div class="dropdown-divider"></div>
-
-            <!-- item-->
-            <a href="javascript:void(0);" class="dropdown-item">
-              <i class="ti ti-lock-square-rounded me-1 fs-17 align-middle"></i>
-              <span class="align-middle">Lock Screen</span>
-            </a> --}}
-
-            <!-- item-->
-            <a href="{{ route('account.logout') }}" class="dropdown-item active fw-semibold text-danger">
-              <i class="ti ti-logout me-1 fs-17 align-middle"></i>
+            <a href="{{ route('account.logout') }}" class="dropdown-item py-2 fw-semibold text-danger">
+              <i class="ti ti-logout me-2 fs-16 align-middle"></i>
               <span class="align-middle">Đăng xuất</span>
             </a>
           </div>

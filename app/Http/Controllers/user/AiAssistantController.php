@@ -4,6 +4,7 @@ namespace App\Http\Controllers\user;
 
 use App\Http\Controllers\Controller;
 use App\Models\Job;
+use App\Models\Career;
 use App\Models\SupportConversation;
 use App\Models\SupportMessage;
 use App\Services\GeminiService;
@@ -80,19 +81,26 @@ class AiAssistantController extends Controller
             $history = [];
         }
 
-        // 1. Nếu đã cấu hình Google Gemini API Key -> Sử dụng Gemini AI
+        // 1. Phân tích ngữ cảnh & nhận diện xem người dùng có đang hỏi tìm việc làm không
+        $structuredData = $this->findStructuredJobsForMessage($message);
+        $structuredData['is_job_search'] = (bool) preg_match(
+            '/(tìm việc|việc làm|tuyển dụng|ứng tuyển|đang tuyển|có việc|vị trí nào|job|thực tập|fresher|intern|lương\s*\d|tại\s*(hà nội|tp|hcm|đà nẵng|hồ chí minh|nghệ an|vinh|hải phòng|cần thơ))/iu',
+            $message
+        );
+
+        // 2. Nếu đã cấu hình Google Gemini API Key -> Sử dụng Gemini AI kèm ngữ cảnh việc làm chuẩn xác
         $response = null;
         $source = 'builtin';
         if ($this->gemini->isConfigured()) {
-            $response = $this->gemini->chatCareer($message, $history);
+            $response = $this->gemini->chatCareer($message, $history, $structuredData['jobs_models'] ?? null, $structuredData);
             if (!empty($response)) {
                 $source = 'gemini';
             }
         }
 
-        // 2. Dự phòng: Engine Tuyển dụng nội bộ (Built-in Career Engine)
+        // 3. Dự phòng: Engine Tuyển dụng nội bộ (Đồng bộ 100% danh sách việc làm chính xác)
         if (empty($response)) {
-            $response = $this->generateRecruitmentReply($message);
+            $response = $this->generateRecruitmentReply($message, $structuredData);
             $source = 'builtin';
         }
 
@@ -103,8 +111,6 @@ class AiAssistantController extends Controller
             'message' => $response,
             'is_read' => true,
         ]);
-
-        $structuredData = $this->findStructuredJobsForMessage($message);
 
         return response()->json([
             'status' => true,
@@ -203,57 +209,12 @@ class AiAssistantController extends Controller
     /**
      * Bộ máy phản hồi nghề nghiệp thông minh tích hợp sẵn
      */
-    private function generateRecruitmentReply(string $msg): string
+    private function generateRecruitmentReply(string $msg, ?array $structuredData = null): string
     {
         $lower = mb_strtolower($msg, 'UTF-8');
 
-        // 1. Trường hợp: Tìm kiếm việc làm
-        if (Str::contains($lower, ['tìm việc', 'việc làm', 'tuyển dụng', 'job', 'vị trí', 'công việc', 'developer', 'bán hàng', 'kế toán', 'marketing'])) {
-            $filler = ['tìm việc làm', 'tìm việc', 'việc làm', 'tuyển dụng', 'tìm cho mình', 'tìm giúp', 'có việc', 'nào không', 'ở đâu', 'cho tôi', 'vị trí'];
-            $cleanKeyword = trim(str_ireplace($filler, '', $msg));
-
-            $jobsQuery = Job::where('status', 1);
-            if (!empty($cleanKeyword) && mb_strlen($cleanKeyword) >= 2) {
-                $jobsQuery->where(function($q) use ($cleanKeyword) {
-                    $q->where('title', 'like', '%' . $cleanKeyword . '%')
-                      ->orWhere('keywords', 'like', '%' . $cleanKeyword . '%')
-                      ->orWhere('description', 'like', '%' . $cleanKeyword . '%')
-                      ->orWhere('company_name', 'like', '%' . $cleanKeyword . '%')
-                      ->orWhere('province', 'like', '%' . $cleanKeyword . '%');
-                });
-            }
-
-            $jobs = $jobsQuery->orderBy('isFeatured', 'desc')->orderBy('created_at', 'desc')->take(3)->get();
-
-            // Nếu không tìm thấy theo từ khóa, lấy 3 việc làm nổi bật nhất gợi ý
-            $isFallback = false;
-            if ($jobs->isEmpty()) {
-                $jobs = Job::where('status', 1)->orderBy('isFeatured', 'desc')->orderBy('created_at', 'desc')->take(3)->get();
-                $isFallback = true;
-            }
-
-            if ($jobs->isNotEmpty()) {
-                if ($isFallback && !empty($cleanKeyword)) {
-                    $reply = "Hiện chưa có bài đăng khớp tuyệt đối với từ khóa **\"{$cleanKeyword}\"**, nhưng mình gợi ý 3 cơ hội việc làm đang HOT nhất trên hệ thống:\n\n";
-                } else {
-                    $reply = "Dưới đây là các vị trí việc làm phù hợp nhất trên hệ thống dành cho bạn:\n\n";
-                }
-
-                foreach ($jobs as $job) {
-                    $salary = !empty($job->salary) ? $job->salary : 'Thỏa thuận';
-                    $location = !empty($job->province) ? $job->province : 'Toàn quốc';
-                    $reply .= "🔹 **{$job->title}**\n";
-                    $reply .= "   🏢 {$job->company_name}\n";
-                    $reply .= "   💰 Mức lương: {$salary} | 📍 {$location}\n";
-                    $reply .= "   👉 [Xem chi tiết & Ứng tuyển ngay](/jobs/detail/{$job->id})\n\n";
-                }
-                $reply .= "Bạn cũng có thể xem toàn bộ việc làm tại trang [**Tìm việc làm**](/jobs)!";
-                return $reply;
-            }
-        }
-
-        // 2. Trường hợp: Tư vấn viết CV / sửa CV
-        if (Str::contains($lower, ['cv', 'hồ sơ', 'kinh nghiệm', 'mục tiêu', 'viết cv', 'tạo cv', 'sửa cv'])) {
+        // 1. Trường hợp: Tư vấn viết CV / sửa CV
+        if (Str::contains($lower, ['cv', 'hồ sơ', 'mục tiêu', 'viết cv', 'tạo cv', 'sửa cv'])) {
             return "💡 **Bí quyết viết CV nổi bật, thu hút nhà tuyển dụng:**\n\n"
                 . "1. **Làm nổi bật thành tích bằng số liệu cụ thể:** Nêu rõ kết quả đạt được, đo lường bằng con số thực tế qua các hành động hoặc dự án đã làm.\n"
                 . "2. **Thêm kỹ năng & công cụ chuyên môn:** Nêu rõ các phần mềm, kỹ năng thực hành bạn đã sử dụng thành thạo.\n"
@@ -261,57 +222,95 @@ class AiAssistantController extends Controller
                 . "👉 Bạn có thể trải nghiệm ngay công cụ **[Trình tạo CV Online](/cv-builder)** của TopWork để tạo ngay bản CV đẹp mắt và chuẩn chỉnh!";
         }
 
-        // 3. Trường hợp: Luyện phỏng vấn / Câu hỏi phỏng vấn
-        if (Str::contains($lower, ['phỏng vấn', 'interview', 'câu hỏi', 'trả lời phỏng vấn', 'deal lương', 'mức lương'])) {
+        // 2. Trường hợp: Luyện phỏng vấn / Câu hỏi phỏng vấn
+        if (Str::contains($lower, ['phỏng vấn', 'interview', 'câu hỏi', 'trả lời phỏng vấn', 'deal lương'])) {
             return "🎯 **5 Câu hỏi phỏng vấn phổ biến nhất & Cách trả lời khôn ngoan:**\n\n"
                 . "1. **\"Hãy giới thiệu ngắn gọn về bản thân?\"**\n"
                 . "   👉 *Công thức:* 60 giây tóm tắt (Số năm kinh nghiệm + Thành tích nổi bật nhất + Lý do bạn quan tâm vị trí này).\n\n"
                 . "2. **\"Điểm mạnh lớn nhất của bạn là gì?\"**\n"
                 . "   👉 Nêu kèm minh chứng cụ thể trong dự án gần nhất, không nói chung chung.\n\n"
                 . "3. **\"Kỳ vọng mức lương của bạn là bao nhiêu?\"**\n"
-                . "   👉 Nêu dải lương (ví dụ: *15 - 18 triệu Net* kèm giải thích dựa trên năng lực và giá trị bạn có thể mang lại ngay cho công ty).\n\n"
+                . "   👉 Nêu dải lương kèm giải thích dựa trên năng lực và giá trị bạn có thể mang lại ngay cho công ty.\n\n"
                 . "4. **\"Tại sao bạn nghỉ việc ở công ty cũ?\"**\n"
                 . "   👉 Hướng tới tương lai: *Tìm kiếm thử thách công nghệ mới hoặc cơ hội phát triển quy mô lớn hơn*.\n\n"
                 . "Bạn đang chuẩn bị phỏng vấn cho vị trí nào? Hãy nhắn cho mình để mình đưa ra bộ câu hỏi sát nhất nhé!";
         }
 
-        // 4. Trường hợp: Chào hỏi
-        if (Str::contains($lower, ['chào', 'hello', 'hi', 'bạn là ai', 'giúp gì'])) {
+        // 3. Trường hợp: Chào hỏi đơn thuần
+        if (in_array(trim($lower), ['chào', 'hello', 'hi', 'alo', 'chào bạn', 'bạn là ai', 'giúp gì'])) {
             $userName = Auth::check() ? Auth::user()->fullname : 'bạn';
-            return "Xin chào {$userName}! 👋 Mình là **Trợ lý AI TopWork** (được tích hợp cùng Google Gemini).\n\n"
+            return "Xin chào {$userName}! 👋 Mình là **Trợ lý AI TopWork**.\n\n"
                 . "Mình có thể hỗ trợ bạn:\n"
-                . "• 🔍 **Tìm việc làm phù hợp:** (Ví dụ gõ: *Tìm việc Laravel ở Hà Nội*)\n"
+                . "• 🔍 **Tìm việc làm phù hợp:** (Ví dụ gõ: *Kế toán*, *Lập trình Laravel ở Hà Nội*)\n"
                 . "• 📝 **Tư vấn viết CV chuẩn:** (Ví dụ gõ: *Góp ý viết CV*)\n"
                 . "• 🎯 **Luyện phỏng vấn thử & Deal lương**\n\n"
                 . "Hôm nay bạn cần mình hỗ trợ điều gì?";
         }
 
-        // 5. Phản hồi chung
-        return "Cảm ơn bạn đã trò chuyện! Để mình hỗ trợ bạn tốt nhất, bạn có thể chọn một trong các gợi ý dưới đây:\n\n"
-            . "• Gõ: **\"Tìm việc làm [Ngành nghề / Vị trí]\"** để xem các việc làm đang mở.\n"
-            . "• Gõ: **\"Cách viết CV chuẩn\"** để nhận mẹo viết CV có số liệu thực chiến.\n"
-            . "• Gõ: **\"Câu hỏi phỏng vấn [Vị trí]\"** để luyện tập trả lời phỏng vấn.\n\n"
-            . "Hoặc bạn có thể truy cập [**Trình tạo CV Online**](/cv-builder) để tạo ngay bản CV đẹp mắt nhé!";
+        // 4. Mặc định: Phản hồi tìm kiếm việc làm (đồng bộ 100% với structuredData)
+        $jobs = !empty($structuredData['jobs']) ? $structuredData['jobs'] : [];
+        $isFallback = !empty($structuredData['is_fallback']);
+        $cleanKeyword = $structuredData['clean_keyword'] ?? '';
+        $provinceDisplay = $structuredData['province_display'] ?? '';
+        $salaryDisplay = $structuredData['salary_display'] ?? '';
+
+        if (!empty($jobs)) {
+            if ($isFallback) {
+                $reply = ($structuredData['fallback_reason'] ?? "Hiện chưa có bài đăng khớp trực tiếp với yêu cầu của bạn.") 
+                    . "\n\nTopWork gợi ý bạn các cơ hội việc làm nổi bật đang tuyển gấp trên hệ thống:\n\n";
+            } else {
+                $kwStr = !empty($cleanKeyword) ? " với từ khóa **\"{$cleanKeyword}\"**" : "";
+                $locStr = !empty($provinceDisplay) ? " tại **{$provinceDisplay}**" : "";
+                $salStr = !empty($salaryDisplay) ? " (mức lương {$salaryDisplay})" : "";
+                $reply = "Dưới đây là các vị trí việc làm phù hợp nhất{$kwStr}{$locStr}{$salStr} trên hệ thống:\n\n";
+            }
+
+            foreach (array_slice($jobs, 0, 4) as $job) {
+                $salary = !empty($job['salary']) ? $job['salary'] : 'Thỏa thuận';
+                $location = !empty($job['province']) ? $job['province'] : 'Toàn quốc';
+                $reply .= "🔹 **{$job['title']}**\n";
+                $reply .= "   🏢 {$job['company_name']}\n";
+                $reply .= "   💰 Mức lương: {$salary} | 📍 {$location}\n";
+                $reply .= "   👉 [Xem chi tiết & Ứng tuyển ngay]({$job['detail_url']})\n\n";
+            }
+            $reply .= "Bạn cũng có thể xem toàn bộ việc làm tại trang [**Tìm việc làm**](/jobs)!";
+            return $reply;
+        }
+
+        return "Cảm ơn bạn đã trò chuyện! Hãy nhập vị trí công việc, kỹ năng hoặc địa điểm mong muốn (Ví dụ: *Kế toán*, *Lập trình PHP tại Hà Nội*) để mình gợi ý việc làm tốt nhất nhé!";
     }
 
     /**
      * Tìm danh sách việc làm có cấu trúc và tham số bộ lọc từ câu chat của người dùng
+     * (Sử dụng thuật toán xếp hạng ưu tiên Độ khớp chính xác Tiêu đề > Ngành nghề > Kỹ năng)
      */
     public function findStructuredJobsForMessage(string $msg): array
     {
-        $lower = mb_strtolower($msg, 'UTF-8');
-        
-        // 1. Nhận diện địa điểm (Tỉnh/Thành)
+        $lower = mb_strtolower(trim($msg), 'UTF-8');
+        $clean = $lower;
+
+        // 1. Nhận diện địa điểm (Tỉnh/Thành & Đô thị lớn)
         $matchedProvince = null;
-        $provincesMap = [
-            'hà nội' => 'Thành phố Hà Nội',
-            'hồ chí minh' => 'Thành phố Hồ Chí Minh',
+        $provinceDisplay = null;
+        $locationAliases = [
+            'thành phố hồ chí minh' => 'Thành phố Hồ Chí Minh',
+            'tp hồ chí minh' => 'Thành phố Hồ Chí Minh',
+            'tp.hồ chí minh' => 'Thành phố Hồ Chí Minh',
             'tp.hcm' => 'Thành phố Hồ Chí Minh',
             'tphcm' => 'Thành phố Hồ Chí Minh',
             'sài gòn' => 'Thành phố Hồ Chí Minh',
+            'hồ chí minh' => 'Thành phố Hồ Chí Minh',
+            'thành phố hà nội' => 'Thành phố Hà Nội',
+            'hà nội' => 'Thành phố Hà Nội',
+            'thành phố đà nẵng' => 'Thành phố Đà Nẵng',
             'đà nẵng' => 'Thành phố Đà Nẵng',
+            'thành phố hải phòng' => 'Thành phố Hải Phòng',
             'hải phòng' => 'Thành phố Hải Phòng',
+            'thành phố cần thơ' => 'Thành phố Cần Thơ',
             'cần thơ' => 'Thành phố Cần Thơ',
+            'thành phố vinh' => 'Tỉnh Nghệ An',
+            'tp vinh' => 'Tỉnh Nghệ An',
+            'nghệ an' => 'Tỉnh Nghệ An',
             'bình dương' => 'Tỉnh Bình Dương',
             'đồng nai' => 'Tỉnh Đồng Nai',
             'bắc ninh' => 'Tỉnh Bắc Ninh',
@@ -320,80 +319,83 @@ class AiAssistantController extends Controller
             'nha trang' => 'Tỉnh Khánh Hòa',
             'bà rịa' => 'Tỉnh Bà Rịa - Vũng Tàu',
             'vũng tàu' => 'Tỉnh Bà Rịa - Vũng Tàu',
-            'huế' => 'Tỉnh Thừa Thiên Huế',
             'thừa thiên huế' => 'Tỉnh Thừa Thiên Huế',
+            'huế' => 'Tỉnh Thừa Thiên Huế',
+            'long an' => 'Tỉnh Long An',
+            'thanh hóa' => 'Tỉnh Thanh Hóa',
+            'hải dương' => 'Tỉnh Hải Dương',
+            'nam định' => 'Tỉnh Nam Định',
+            'hưng yên' => 'Tỉnh Hưng Yên',
+            'vĩnh phúc' => 'Tỉnh Vĩnh Phúc',
+            'thái nguyên' => 'Tỉnh Thái Nguyên',
+            'bắc giang' => 'Tỉnh Bắc Giang',
+            'lâm đồng' => 'Tỉnh Lâm Đồng',
+            'đà lạt' => 'Tỉnh Lâm Đồng',
+            'tiền giang' => 'Tỉnh Tiền Giang',
+            'quảng nam' => 'Tỉnh Quảng Nam',
+            'bình định' => 'Tỉnh Bình Định',
+            'quy nhơn' => 'Tỉnh Bình Định',
         ];
-        foreach ($provincesMap as $key => $provFullName) {
-            if (Str::contains($lower, $key)) {
-                $matchedProvince = $provFullName;
+
+        foreach ($locationAliases as $alias => $stdName) {
+            if (Str::contains($clean, $alias)) {
+                $matchedProvince = $stdName;
+                $provinceDisplay = (in_array($alias, ['thành phố vinh', 'tp vinh'])) ? 'Thành phố Vinh (Nghệ An)' : $stdName;
+                $clean = str_replace($alias, ' ', $clean);
                 break;
             }
         }
 
-        // 2. Nhận diện khoảng lương (khớp chuẩn với bộ lọc JobsController)
+        // 2. Nhận diện mức lương (đồng bộ với bộ lọc JobsController)
         $matchedSalaryRange = null;
-        if (preg_match('/dưới\s*10|nhỏ hơn\s*10|<\s*10/u', $lower)) {
+        $salaryDisplay = null;
+        if (preg_match('/(lương\s*)?(dưới|<)\s*10\s*(triệu|tr|vnd|đ)?/u', $clean)) {
             $matchedSalaryRange = 'under_10';
-        } elseif (preg_match('/10\s*(-|đến|tới)\s*15/u', $lower)) {
+            $salaryDisplay = 'dưới 10 triệu';
+        } elseif (preg_match('/(lương\s*)?10\s*(-|đến|tới)\s*15\s*(triệu|tr|vnd|đ)?/u', $clean)) {
             $matchedSalaryRange = '10_15';
-        } elseif (preg_match('/15\s*(-|đến|tới)\s*20/u', $lower)) {
+            $salaryDisplay = '10 - 15 triệu';
+        } elseif (preg_match('/(lương\s*)?15\s*(-|đến|tới)\s*20\s*(triệu|tr|vnd|đ)?/u', $clean)) {
             $matchedSalaryRange = '15_20';
-        } elseif (preg_match('/20\s*(-|đến|tới)\s*25/u', $lower)) {
+            $salaryDisplay = '15 - 20 triệu';
+        } elseif (preg_match('/(lương\s*)?20\s*(-|đến|tới)\s*25\s*(triệu|tr|vnd|đ)?/u', $clean)) {
             $matchedSalaryRange = '20_25';
-        } elseif (preg_match('/trên\s*(15|20|25|30)|>\s*(15|20|25|30)|cao/u', $lower)) {
-            $matchedSalaryRange = 'above_25';
-        } elseif (preg_match('/thương lượng|thỏa thuận/u', $lower)) {
+            $salaryDisplay = '20 - 25 triệu';
+        } elseif (preg_match('/(lương\s*)?(trên|>|hơn)\s*(15|20|25|30)\s*(triệu|tr|vnd|đ)?/u', $clean, $m)) {
+            $val = intval($m[3]);
+            $matchedSalaryRange = ($val >= 25) ? 'above_25' : '15_20';
+            $salaryDisplay = "trên {$val} triệu";
+        } elseif (preg_match('/(lương\s*)?(khoảng|tầm)?\s*(15|20|25|10)\s*(triệu|tr)/u', $clean, $m)) {
+            $val = intval($m[3]);
+            $matchedSalaryRange = ($val >= 20) ? '20_25' : '15_20';
+            $salaryDisplay = "khoảng {$val} triệu";
+        } elseif (preg_match('/thương lượng|thỏa thuận/u', $clean)) {
             $matchedSalaryRange = 'negotiable';
+            $salaryDisplay = 'thỏa thuận';
         }
 
-        // 3. Tách từ khóa công việc / kỹ năng
-        $stopwords = [
-            'tìm việc làm', 'tìm việc', 'việc làm', 'tuyển dụng', 'tìm cho mình', 'tìm giúp', 
-            'có việc', 'nào không', 'ở đâu', 'cho tôi', 'vị trí', 'ở hà nội', 'tại hà nội', 
-            'ở tphcm', 'tại tphcm', 'ở hồ chí minh', 'tại hồ chí minh', 'ở sài gòn', 'tại sài gòn',
-            'ở đà nẵng', 'tại đà nẵng', 'hà nội', 'hồ chí minh', 'tphcm', 'đà nẵng',
-            'lương trên 15 triệu', 'lương trên 20 triệu', 'lương 15 triệu', 'lương 20 triệu', 
-            'lương cao', 'mới nhất', 'hot', 'hôm nay', 'tại', 'ở', 'với'
+        $isInternSearch = (bool)preg_match('/thực tập|mới ra trường|mới tốt nghiệp|sinh viên|intern|fresher/u', $lower);
+
+        // Xóa tất cả các biểu thức liên quan đến lương khỏi từ khóa tìm kiếm
+        $clean = preg_replace('/(mức\s*)?lương\s*(cao|thỏa thuận|thương lượng)?/ui', ' ', $clean);
+        $clean = preg_replace('/(trên|dưới|>|<|từ|đến|hơn|khoảng|tầm)?\s*\d+(\.\d+)?\s*(-|đến|tới)?\s*(\d+(\.\d+)?)?\s*(triệu|tr|vnd|đ|k)?/ui', ' ', $clean);
+
+        // Xóa stopwords thông dụng tiếng Việt
+        $commonStopwords = [
+            'tìm việc làm', 'tìm việc', 'việc làm', 'tuyển dụng', 'công việc', 'vị trí', 'nghề nghiệp',
+            'tìm cho mình', 'tìm giúp', 'có việc', 'nào không', 'ở đâu', 'cho tôi', 'cho mình',
+            'thành phố', 'tỉnh', 'khu vực', 'ở', 'tại', 'với', 'cho', 'mới nhất', 'hot', 'hôm nay',
+            'cần tìm', 'muốn tìm', 'xin việc', 'ứng tuyển', 'hãy tìm', 'giúp',
+            'thực tập', 'mới ra trường', 'mới tốt nghiệp', 'sinh viên'
         ];
-        $cleanKeyword = $lower;
-        foreach ($stopwords as $stop) {
-            $cleanKeyword = str_replace($stop, ' ', $cleanKeyword);
+        foreach ($commonStopwords as $sw) {
+            $clean = str_replace($sw, ' ', $clean);
         }
-        $cleanKeyword = trim(preg_replace('/\s+/', ' ', $cleanKeyword));
+        $clean = trim(preg_replace('/[^\p{L}\p{N}\s]+/u', ' ', $clean));
+        $clean = trim(preg_replace('/\s+/', ' ', $clean));
 
-        // 4. Truy vấn CSDL Jobs
-        $jobsQuery = Job::with('jobType')->where('status', 1);
-
-        if (!empty($cleanKeyword) && mb_strlen($cleanKeyword) >= 2) {
-            // Thử tìm chính xác cả cụm từ trước
-            $exactMatchedCount = (clone $jobsQuery)->where(function($q) use ($cleanKeyword) {
-                $q->where('title', 'like', '%' . $cleanKeyword . '%')
-                  ->orWhere('keywords', 'like', '%' . $cleanKeyword . '%')
-                  ->orWhere('company_name', 'like', '%' . $cleanKeyword . '%')
-                  ->orWhere('description', 'like', '%' . $cleanKeyword . '%');
-            })->count();
-
-            if ($exactMatchedCount > 0) {
-                $jobsQuery->where(function($q) use ($cleanKeyword) {
-                    $q->where('title', 'like', '%' . $cleanKeyword . '%')
-                      ->orWhere('keywords', 'like', '%' . $cleanKeyword . '%')
-                      ->orWhere('company_name', 'like', '%' . $cleanKeyword . '%')
-                      ->orWhere('description', 'like', '%' . $cleanKeyword . '%');
-                });
-            } else {
-                // Nếu cụm từ dài không có, tách các từ đơn quan trọng (>= 2 ký tự) để tìm kiếm mở rộng
-                $words = array_filter(explode(' ', $cleanKeyword));
-                $jobsQuery->where(function($q) use ($words) {
-                    foreach ($words as $w) {
-                        if (mb_strlen($w) >= 2) {
-                            $q->orWhere('title', 'like', '%' . $w . '%')
-                              ->orWhere('keywords', 'like', '%' . $w . '%')
-                              ->orWhere('description', 'like', '%' . $w . '%');
-                        }
-                    }
-                });
-            }
-        }
+        // 4. Khởi tạo truy vấn dữ liệu từ CSDL
+        $jobsQuery = Job::with(['career', 'jobType'])->where('status', 1);
 
         if (!empty($matchedProvince)) {
             $jobsQuery->where(function($q) use ($matchedProvince) {
@@ -402,14 +404,110 @@ class AiAssistantController extends Controller
             });
         }
 
-        $jobs = $jobsQuery->orderBy('isFeatured', 'desc')->orderBy('created_at', 'desc')->take(4)->get();
+        if ($isInternSearch) {
+            $jobsQuery->where(function($q) {
+                $q->where('job_level', 'like', '%thực tập%')
+                  ->orWhere('job_level', 'like', '%intern%')
+                  ->orWhere('job_level', 'like', '%fresher%')
+                  ->orWhere('title', 'like', '%thực tập%')
+                  ->orWhere('title', 'like', '%intern%')
+                  ->orWhere('title', 'like', '%fresher%')
+                  ->orWhere('experience', 'none')
+                  ->orWhere('experience', '0')
+                  ->orWhere('experience', 'like', '%không%');
+            });
+        }
 
-        // Dự phòng: nếu tìm theo từ khóa không có, lấy 3 việc nổi bật gần nhất
+        // Lọc theo khoảng lương chính xác nếu người dùng yêu cầu
+        if (!empty($matchedSalaryRange)) {
+            $currentJobs = (clone $jobsQuery)->get(['id', 'salary']);
+            $matchedIds = [];
+            foreach ($currentJobs as $cj) {
+                if ($this->matchSalaryRange($cj->salary, $matchedSalaryRange)) {
+                    $matchedIds[] = $cj->id;
+                }
+            }
+            if (!empty($matchedIds)) {
+                $jobsQuery->whereIn('id', $matchedIds);
+            }
+        }
+
+        $isFallback = false;
+        $fallbackReason = null;
+        $jobs = collect();
+
+        if (!empty($clean) && mb_strlen($clean) >= 2) {
+            $matchedCareerIds = Career::where('name', 'like', '%' . $clean . '%')->pluck('id')->toArray();
+
+            // TIER 1A: Khớp cụm từ chính xác trong Tiêu đề, Kỹ năng, Ngành nghề
+            $exactQuery = (clone $jobsQuery)->where(function($q) use ($clean, $matchedCareerIds) {
+                $q->where('title', 'like', '%' . $clean . '%')
+                  ->orWhere('keywords', 'like', '%' . $clean . '%');
+                if (!empty($matchedCareerIds)) {
+                    $q->orWhereIn('career_id', $matchedCareerIds);
+                }
+            });
+
+            if ($exactQuery->count() > 0) {
+                $careerList = empty($matchedCareerIds) ? '0' : implode(',', $matchedCareerIds);
+                $escapedKw = addslashes($clean);
+                $jobs = $exactQuery->orderByRaw("
+                    CASE 
+                        WHEN title LIKE '%{$escapedKw}%' THEN 1
+                        WHEN career_id IN ({$careerList}) THEN 2
+                        WHEN keywords LIKE '%{$escapedKw}%' THEN 3
+                        ELSE 4
+                    END ASC, isFeatured DESC, created_at DESC
+                ")->take(4)->get();
+            } else {
+                // TIER 1B: Khớp từng từ đơn
+                $words = array_values(array_filter(explode(' ', $clean), fn($w) => mb_strlen($w) >= 2));
+                if (!empty($words)) {
+                    $tokenQuery = (clone $jobsQuery)->where(function($q) use ($words) {
+                        foreach ($words as $w) {
+                            $q->where(function($sub) use ($w) {
+                                $sub->where('title', 'like', '%' . $w . '%')
+                                    ->orWhere('keywords', 'like', '%' . $w . '%')
+                                    ->orWhereHas('career', function($cq) use ($w) {
+                                        $cq->where('name', 'like', '%' . $w . '%');
+                                    });
+                            });
+                        }
+                    });
+                    if ($tokenQuery->count() > 0) {
+                        $jobs = $tokenQuery->orderBy('isFeatured', 'desc')->orderBy('created_at', 'desc')->take(4)->get();
+                    }
+                }
+
+                // TIER 2: Tìm trong mô tả (chỉ khi không có kết quả ở tiêu đề)
+                if ($jobs->isEmpty()) {
+                    $descQuery = (clone $jobsQuery)->where('description', 'like', '%' . $clean . '%');
+                    if ($descQuery->count() > 0) {
+                        $jobs = $descQuery->orderBy('isFeatured', 'desc')->orderBy('created_at', 'desc')->take(4)->get();
+                    }
+                }
+            }
+        } else {
+            // Không có từ khóa chức danh cụ thể (ví dụ chỉ tìm theo địa điểm hoặc thực tập)
+            $jobs = $jobsQuery->orderBy('isFeatured', 'desc')->orderBy('created_at', 'desc')->take(4)->get();
+        }
+
+        // Xử lý khi rỗng (Fallback)
         if ($jobs->isEmpty()) {
-            $jobs = Job::with('jobType')->where('status', 1)
+            $isFallback = true;
+            if (!empty($provinceDisplay)) {
+                $fallbackReason = "Khu vực **{$provinceDisplay}** hiện chưa có tin tuyển dụng phù hợp";
+            } elseif (!empty($clean)) {
+                $fallbackReason = "Từ khóa **\"{$clean}\"** hiện chưa có bài đăng khớp trực tiếp";
+            } else {
+                $fallbackReason = "Hiện chưa có việc làm khớp hoàn toàn với tiêu chí bạn tìm kiếm";
+            }
+
+            // Gợi ý 4 việc làm HOT nhất trên hệ thống
+            $jobs = Job::with(['career', 'jobType'])->where('status', 1)
                 ->orderBy('isFeatured', 'desc')
                 ->orderBy('created_at', 'desc')
-                ->take(3)
+                ->take(4)
                 ->get();
         }
 
@@ -427,11 +525,68 @@ class AiAssistantController extends Controller
 
         return [
             'jobs' => $formattedJobs,
+            'jobs_models' => $jobs,
+            'clean_keyword' => $clean,
+            'is_fallback' => $isFallback,
+            'fallback_reason' => $fallbackReason,
+            'province_display' => $provinceDisplay,
+            'salary_display' => $salaryDisplay,
             'filter_params' => [
-                'keyword' => $cleanKeyword,
+                'keyword' => $clean,
                 'province' => $matchedProvince ?? '',
                 'salary_range' => $matchedSalaryRange ?? '',
             ]
         ];
+    }
+
+    /**
+     * So khớp khoảng lương của việc làm
+     */
+    private function matchSalaryRange(?string $salaryText, string $range): bool
+    {
+        if (empty($salaryText)) return true;
+        $s = mb_strtolower(trim($salaryText), 'UTF-8');
+        if (Str::contains($s, ['thỏa thuận', 'thương lượng'])) {
+            return $range === 'negotiable';
+        }
+        if ($range === 'negotiable') return false;
+
+        $min = 0; $max = 0;
+        if (preg_match('/(\d+)\s*(-|đến|tới)\s*(\d+)\s*triệu/u', $s, $m)) {
+            $min = intval($m[1]);
+            $max = intval($m[3]);
+        } elseif (preg_match('/(\d+)\s*triệu/u', $s, $m)) {
+            $min = intval($m[1]);
+            $max = intval($m[1]);
+        } elseif (preg_match_all('/(\d{1,3})\.000\.000/u', $s, $m)) {
+            if (!empty($m[1])) {
+                $vals = array_map('intval', $m[1]);
+                $min = min($vals);
+                $max = max($vals);
+            }
+        } elseif (preg_match_all('/(\d+)/u', $s, $m)) {
+            $vals = array_filter(array_map('intval', $m[1]), fn($v) => $v > 0 && $v < 1000);
+            if (!empty($vals)) {
+                $min = min($vals);
+                $max = max($vals);
+            }
+        }
+
+        if ($min == 0 && $max == 0) return true;
+
+        switch ($range) {
+            case 'under_10':
+                return $min < 10;
+            case '10_15':
+                return ($min <= 15 && $max >= 10);
+            case '15_20':
+                return ($min <= 20 && $max >= 15);
+            case '20_25':
+                return ($min <= 25 && $max >= 20);
+            case 'above_25':
+                return $max >= 25;
+            default:
+                return true;
+        }
     }
 }

@@ -41,10 +41,13 @@ Route::get('/api/proxy/wards/{districtId}', [ApiController::class, 'getWards']);
 
 Route::get('/auth/google', [GoogleAuthController::class, 'redirect'])->name('google-auth');
 Route::get('/auth/google/call-back', [GoogleAuthController::class, 'callbackGoogle']);
+Route::get('/auth/google/choose-role', [GoogleAuthController::class, 'chooseRole'])->name('google.chooseRole');
+Route::post('/auth/google/choose-role', [GoogleAuthController::class, 'submitRole'])->name('google.submitRole');
 
 Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::get('/jobs', [JobsController::class, 'index'])->name('jobs');
 Route::get('/jobs/detail/{id}', [JobsController::class, 'detail'])->name('jobDetail');
+Route::post('/jobs/detail/{id}/analyze-ai', [JobsController::class, 'analyzeAiMatch'])->name('job.analyzeAiMatch');
 Route::get('/jobs/detail-employer/{id}', [JobsController::class, 'detail_employer'])->name('JobDetail_employer');
 Route::get('/companies', [CompanyController::class, 'index'])->name('companies');
 Route::get('/company/{id}', [CompanyController::class, 'detail'])->name('company.detail');
@@ -67,6 +70,7 @@ Route::get('/cv-preview/{id}', [CvBuilderController::class, 'preview'])->name('c
 Route::get('/cv-print/{id}', [CvBuilderController::class, 'printPdf'])->name('cv.print');
 Route::post('/cv/upload-avatar', [CvBuilderController::class, 'uploadAvatar'])->name('cv.uploadAvatar');
 Route::post('/cv/ai-review', [CvBuilderController::class, 'aiReview'])->name('cv.aiReview');
+Route::post('/cv/ai-generate', [CvBuilderController::class, 'aiGenerate'])->name('cv.aiGenerate');
 Route::get('/forgot-password', [AccountController::class, 'forgotPassword'])->name('account.forgotPassword');
 Route::post('/process-forgot-password', [AccountController::class, 'processForgotPassword'])->name('account.processForgotPassword');
 Route::get('/reset-password/{token}', [AccountController::class, 'resetPassword'])->name('account.resetPassword');
@@ -89,6 +93,7 @@ Route::group(['prefix' => 'account'], function () {
     Route::get('/profile', [AccountController::class, 'profile'])->name('account.profile');
     Route::get('/notification', [AccountController::class, 'notification'])->name('account.notification');
     Route::post('/notifications/mark-all-read', [RecruitmentWorkflowController::class, 'markAllNotificationsRead'])->name('account.notifications.markAllRead');
+    Route::delete('/notifications/clear-all', [RecruitmentWorkflowController::class, 'clearAllNotifications'])->name('account.notifications.clearAll');
     Route::put('/update-profile', [AccountController::class, 'updateProfile'])->name('account.updateProfile');
     Route::get('/logout', [AccountController::class, 'logout'])->name('account.logout');
     Route::post('/update-profile-pic', [AccountController::class, 'updateProfilePicture'])->name('account.updateProfilePicture');
@@ -97,6 +102,7 @@ Route::group(['prefix' => 'account'], function () {
     Route::get('/followed-companies', [RecruitmentWorkflowController::class, 'followedCompanies'])->name('account.followedCompanies');
     Route::get('/job-invitations', [RecruitmentWorkflowController::class, 'candidateInvitations'])->name('account.jobInvitations');
     Route::post('/interviews/{applicationId}/respond', [RecruitmentWorkflowController::class, 'respondInterview'])->name('account.interviews.respond');
+    Route::post('/offers/{applicationId}/respond', [RecruitmentWorkflowController::class, 'respondOffer'])->name('account.offers.respond');
     Route::get('/my-job-application', [AccountController::class, 'myJobApplication'])->name('account.myJobApplication');
 
     Route::post('/remove-job-application', [AccountController::class, 'removeJobs'])->name('account.removeJobs');
@@ -132,13 +138,19 @@ Route::group(['prefix' => 'account'], function () {
       Route::post('/update-job/{jobId}', [AccountController::class, 'updateJob'])->name('account.updateJob');
       Route::post('/delete-job', [AccountController::class, 'deleteJob'])->name('account.deleteJob');
       Route::post('/my-job/extend/{id}', [RecruitmentWorkflowController::class, 'extendJob'])->name('account.extendJob');
+      Route::post('/my-job/push-top/{id}', [\App\Http\Controllers\user\EmployerBillingController::class, 'pushJobTop'])->name('account.pushJobTop');
       Route::post('/my-job/toggle-status/{id}', [RecruitmentWorkflowController::class, 'toggleJobStatus'])->name('account.toggleJobStatus');
+      Route::get('/billing', [\App\Http\Controllers\user\EmployerBillingController::class, 'index'])->name('employer.billing');
+      Route::post('/billing/order', [\App\Http\Controllers\user\EmployerBillingController::class, 'createOrder'])->name('employer.billing.order');
+      Route::post('/billing/order/{id}/cancel', [\App\Http\Controllers\user\EmployerBillingController::class, 'cancelOrder'])->name('employer.billing.cancel');
       Route::get('/find-candidates', [RecruitmentWorkflowController::class, 'findCandidates'])->name('employer.findCandidates');
       Route::post('/invite-candidate', [RecruitmentWorkflowController::class, 'inviteCandidate'])->name('employer.inviteCandidate');
       Route::get('/invited-candidates', [RecruitmentWorkflowController::class, 'invitedCandidates'])->name('employer.invitedCandidates');
       Route::delete('/invited-candidates/{id}', [RecruitmentWorkflowController::class, 'revokeInvitation'])->name('employer.revokeInvitation');
       Route::get('/employer-dashboard', [RecruitmentWorkflowController::class, 'employerDashboard'])->name('employer.dashboard');
       Route::get('/employer-candidates', [RecruitmentWorkflowController::class, 'employerCandidates'])->name('employer.candidates');
+      Route::post('/employer-candidates/{id}/hr-note', [RecruitmentWorkflowController::class, 'saveApplicationHrNote'])->name('employer.saveHrNote');
+      Route::post('/employer-candidates/{id}/rescore-ai', [RecruitmentWorkflowController::class, 'rescoreApplicationAi'])->name('employer.rescoreAi');
       Route::get('/interviews', [RecruitmentWorkflowController::class, 'employerInterviews'])->name('employer.interviews');
       Route::get('/employer-candidates/export', [RecruitmentWorkflowController::class, 'exportAllCandidatesCsv'])->name('employer.exportAllCandidates');
       Route::get('/export-applications/{id}', [JobsController::class, 'exportApplicationsCsv'])->name('employer.exportApplications');
@@ -173,6 +185,7 @@ Route::group(['prefix' => 'admin'], function () {
     
     Route::controller(UserController::class)->group(function () {
       Route::get("user", "getUser")->name('admin.user');
+      Route::post("create-user", "storeUser")->name('admin.store.user');
       Route::get("edit-user/{id}", "editUser")->name('admin.edit.user');
       Route::post('update-user/{id}', 'updateUser')->name('admin.update.user');
       Route::post('toggle-user/{id}', 'toggleStatus')->name('admin.toggle.user');
@@ -180,10 +193,17 @@ Route::group(['prefix' => 'admin'], function () {
     });
     Route::controller(EmployerController::class)->group(function () {
       Route::get("employer", 'getEmployer')->name('admin.employer');
+      Route::post("create-employer", 'storeEmployer')->name('admin.store.employer');
       Route::get('edit-employer/{id}', 'editEmployer')->name('admin.edit.employer');
       Route::post('update-employer/{id}', 'updateEmployer')->name('admin.update.employer');
       Route::post('approve-employer/{id}', 'approveEmployer')->name('admin.approve.employer');
       Route::delete('delete-employer/{id}', 'deleteEmployer')->name('admin.delete.employer');
+    });
+    Route::controller(\App\Http\Controllers\admin\AdminOrderController::class)->group(function () {
+      Route::get('orders', 'index')->name('admin.orders.index');
+      Route::get('orders/export-revenue', 'exportRevenue')->name('admin.orders.exportRevenue');
+      Route::post('orders/{id}/approve', 'approve')->name('admin.orders.approve');
+      Route::post('orders/{id}/reject', 'reject')->name('admin.orders.reject');
     });
     Route::controller(JobApplyController::class)->group(function () {
       Route::get('apply-job', 'index')->name('admin.apply.job');
@@ -248,6 +268,14 @@ Route::group(['prefix' => 'admin'], function () {
     })->where('any', '.*');
 
     Route::get("home", [AdminController::class, "index"])->name('admin.home');
+    Route::get("dashboard/trend", [AdminController::class, "trendData"])->name('admin.dashboard.trend');
+    Route::get("quick-search", [AdminController::class, "quickSearch"])->name('admin.quickSearch');
+    Route::post("quick-approve-job/{id}", [AdminController::class, "quickApproveJob"])->name('admin.quickApproveJob');
+    Route::post("quick-lock-job/{id}", [AdminController::class, "quickLockJob"])->name('admin.quickLockJob');
+    Route::any('ai-talent-match/{any?}', function () {
+      return redirect()->route('admin.home');
+    })->where('any', '.*');
+    Route::delete("notifications/clear-all", [NotificationController::class, "clearAll"])->name('admin.notifications.clearAll');
     Route::get('/download/{filename}', [FileDownloadController::class, 'download'])->name('download');
   });
 });

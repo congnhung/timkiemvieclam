@@ -662,6 +662,52 @@ class CvBuilderController extends Controller
     }
 
     /**
+     * AI Viết toàn bộ nội dung CV từ vị trí ứng tuyển & ghi chú của ứng viên (100% Google Gemini AI thật)
+     */
+    public function aiGenerate(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'target_position' => 'required|string|min:2|max:150',
+            'experience_level' => 'nullable|string|max:80',
+            'background_notes' => 'nullable|string|max:1500',
+            'lang' => 'nullable|in:vi,en',
+            'fullname' => 'nullable|string|max:120',
+        ], [
+            'target_position.required' => 'Vui lòng nhập vị trí bạn muốn ứng tuyển để AI viết CV chính xác.',
+            'target_position.min' => 'Tên vị trí ứng tuyển cần tối thiểu 2 ký tự.',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'status' => false,
+                'message' => $validator->errors()->first(),
+            ], 422);
+        }
+
+        $gemini = app(\App\Services\GeminiService::class);
+        $generated = $gemini->generateCvContent([
+            'target_position' => $request->input('target_position'),
+            'experience_level' => $request->input('experience_level', 'Mới ra trường (0 - 1 năm)'),
+            'background_notes' => $request->input('background_notes', ''),
+            'lang' => $request->input('lang', 'vi'),
+            'fullname' => $request->input('fullname', Auth::user()->fullname ?? ''),
+        ]);
+
+        if (!$generated) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Không thể kết nối tới AI lúc này (vui lòng kiểm tra kết nối mạng hoặc API Key rồi thử lại).',
+            ], 503);
+        }
+
+        return response()->json([
+            'status' => true,
+            'ai_source' => 'gemini',
+            'data' => $generated,
+        ]);
+    }
+
+    /**
      * Xóa CV
      */
     public function delete($id)

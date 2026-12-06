@@ -2,6 +2,20 @@
 
 @section('main')
 <style>
+  .handbook-page {
+    font-size: 14px;
+    line-height: 1.6;
+  }
+  .handbook-page span {
+    font-size: inherit;
+  }
+  .handbook-page .fs-10 { font-size: 11px !important; }
+  .handbook-page .fs-11 { font-size: 12px !important; }
+  .handbook-page .fs-12 { font-size: 13px !important; }
+  .handbook-page .fs-13 { font-size: 14px !important; }
+  .handbook-page .fs-14 { font-size: 14.5px !important; }
+  .handbook-page .bg-success-subtle { background-color: #ecfdf5 !important; }
+  .handbook-page .border-success-subtle { border-color: #a7f3d0 !important; }
   .article-header {
     background: linear-gradient(180deg, #f0fdf4 0%, #ffffff 100%);
     padding: 28px 0 20px;
@@ -27,7 +41,7 @@
     margin-bottom: 14px;
   }
   .article-meta {
-    font-size: 12px;
+    font-size: 13px;
     color: #64748b;
     display: flex;
     align-items: center;
@@ -35,18 +49,39 @@
     gap: 16px;
   }
   .article-body {
-    font-size: 14px;
+    font-size: 14.5px;
     line-height: 1.75;
     color: #334155;
+  }
+  .article-body h2 {
+    font-size: 18px;
+    font-weight: 700;
+    color: #0f172a;
+    margin-top: 26px;
+    margin-bottom: 12px;
+    border-left: 3.5px solid #00b14f;
+    padding-left: 10px;
   }
   .article-body h3 {
     font-size: 16px;
     font-weight: 700;
     color: #0f172a;
-    margin-top: 24px;
+    margin-top: 22px;
     margin-bottom: 10px;
     border-left: 3.5px solid #00b14f;
     padding-left: 10px;
+  }
+  .article-body h4 {
+    font-size: 15px;
+    font-weight: 700;
+    color: #0f172a;
+    margin-top: 18px;
+    margin-bottom: 8px;
+  }
+  .article-body p,
+  .article-body li {
+    font-size: 14.5px;
+    line-height: 1.75;
   }
   .article-body p {
     margin-bottom: 14px;
@@ -76,14 +111,15 @@
   }
 </style>
 
+<div class="handbook-page">
 {{-- HEADER BÀI VIẾT & BREADCRUMB --}}
 <div class="article-header">
   <div class="container">
     <div class="article-breadcrumb">
-      <a href="{{ route('home') }}"><i class="fa fa-home"></i> Trang chủ</a>
-      <span class="mx-1.5 text-muted">/</span>
+      <a href="{{ route('home') }}">Trang chủ</a>
+      <span class="mx-2 text-muted">/</span>
       <a href="{{ route('career.handbook') }}">Cẩm nang nghề nghiệp</a>
-      <span class="mx-1.5 text-muted">/</span>
+      <span class="mx-2 text-muted">/</span>
       <span class="text-secondary text-truncate d-inline-block align-bottom" style="max-width: 320px;">{{ $article['title'] }}</span>
     </div>
 
@@ -97,10 +133,13 @@
     <h1 class="article-title">{{ $article['title'] }}</h1>
 
     <div class="article-meta">
-      <span><i class="fa fa-user-circle-o me-1"></i> {{ $article['author'] }}</span>
-      <span><i class="fa fa-calendar-o me-1"></i> {{ $article['published_at'] }}</span>
-      <span><i class="fa fa-clock-o me-1"></i> {{ $article['read_time'] }}</span>
-      <span><i class="fa fa-eye me-1"></i> {{ number_format($article['views']) }} lượt xem</span>
+      <span>{{ $article['author'] }}</span>
+      <span>&bull;</span>
+      <span>{{ $article['published_at'] }}</span>
+      <span>&bull;</span>
+      <span>{{ $article['read_time'] }}</span>
+      <span>&bull;</span>
+      <span>{{ number_format($article['views']) }} lượt xem</span>
     </div>
   </div>
 </div>
@@ -113,7 +152,13 @@
       {{-- Cột nội dung bài viết chính --}}
       <div class="col-lg-8 col-12">
         <article class="article-body">
-          
+
+          @if(!empty($article['image']))
+            <div class="mb-4 rounded-3 overflow-hidden border shadow-sm">
+              <img src="{{ $article['image'] }}" alt="{{ $article['title'] }}" class="w-100" style="max-height: 360px; object-fit: cover; display: block;">
+            </div>
+          @endif
+
           {{-- Đoạn trích dẫn tóm tắt --}}
           <div class="p-3 rounded-3 mb-4" style="background: #f0fdf4; border-left: 4px solid #00b14f;">
             <p class="mb-0 fs-13 text-secondary fst-italic">
@@ -125,7 +170,7 @@
           @if(!empty($article['key_takeaways']))
             <div class="article-takeaways">
               <div class="article-takeaways-title text-success">
-                <i class="fa fa-check-square-o"></i> Điểm cốt lõi cần nhớ trong bài viết
+                Điểm cốt lõi cần nhớ trong bài viết
               </div>
               <ul class="mb-0 fs-12 text-secondary ps-3">
                 @foreach($article['key_takeaways'] as $point)
@@ -140,10 +185,10 @@
 
           {{-- Nút quay lại & Chia sẻ --}}
           <div class="d-flex align-items-center justify-content-between pt-4 mt-4 border-top">
-            <a href="{{ route('career.handbook') }}" class="btn btn-outline-secondary rounded-pill px-3 py-1.5 fs-12">
+            <a href="{{ route('career.handbook') }}" class="btn btn-outline-secondary rounded-pill px-3 py-2 fs-12">
               &larr; Quay lại danh sách cẩm nang
             </a>
-            <button type="button" class="btn btn-light border rounded-pill px-3 py-1.5 fs-12 text-secondary" onclick="navigator.clipboard.writeText(window.location.href); alert('Đã sao chép liên kết bài viết vào bộ nhớ đệm!');">
+            <button type="button" class="btn btn-light border rounded-pill px-3 py-2 fs-12 text-secondary" onclick="navigator.clipboard.writeText(window.location.href); alert('Đã sao chép liên kết bài viết vào bộ nhớ đệm!');">
               <i class="fa fa-share-alt me-1"></i> Chia sẻ bài viết
             </button>
           </div>
@@ -152,11 +197,11 @@
           <div class="p-4 rounded-3 text-white mt-4" style="background: linear-gradient(135deg, #059669 0%, #047857 60%, #064e3b 100%);">
             <div class="row align-items-center">
               <div class="col-md-8 mb-3 mb-md-0">
-                <h5 class="fw-bold mb-1">Tạo CV chuyên nghiệp chuẩn ATS ngay hôm nay!</h5>
-                <p class="mb-0 fs-12 text-white-50">Sử dụng TopWork CV Builder với hàng chục mẫu hiện đại, hỗ trợ gợi ý bằng AI.</p>
+                <h5 class="fw-bold mb-1 fs-14">Tạo CV chuyên nghiệp chuẩn ATS ngay hôm nay!</h5>
+                <p class="mb-0 fs-12 text-white-50">Sử dụng CV Builder với hàng chục mẫu hiện đại, hỗ trợ gợi ý bằng AI.</p>
               </div>
               <div class="col-md-4 text-md-end">
-                <a href="{{ route('cv.templates') }}" class="btn btn-light text-success fw-bold rounded-pill px-3 py-1.5 fs-12 shadow-sm">
+                <a href="{{ route('cv.templates') }}" class="btn btn-light text-success fw-bold rounded-pill px-3 py-2 fs-12 shadow-sm">
                   Tạo CV miễn phí &rarr;
                 </a>
               </div>
@@ -172,13 +217,13 @@
           
           {{-- Bài viết liên quan --}}
           <div class="card border border-light-subtle rounded-3 shadow-sm mb-3">
-            <div class="card-header bg-white py-2.5 px-3 border-bottom">
-              <h6 class="fw-bold text-dark mb-0 fs-13"><i class="fa fa-bookmark text-success me-1"></i> Bài viết liên quan</h6>
+            <div class="card-header bg-white py-3 px-3 border-bottom">
+              <h6 class="fw-bold text-dark mb-0 fs-13">Bài viết liên quan</h6>
             </div>
             <div class="list-group list-group-flush">
               @foreach($relatedArticles as $rel)
                 <a href="{{ route('career.handbook.detail', $rel['slug']) }}" class="list-group-item list-group-item-action p-3">
-                  <div class="d-flex align-items-center gap-1.5 mb-1">
+                  <div class="d-flex align-items-center gap-2 mb-1">
                     <span class="badge bg-light text-secondary border fs-10">{{ $rel['category_name'] }}</span>
                     <span class="text-muted fs-10">&bull; {{ $rel['read_time'] }}</span>
                   </div>
@@ -191,10 +236,9 @@
 
           {{-- Box Tìm việc làm --}}
           <div class="card border-0 rounded-3 shadow-sm text-center p-3" style="background: #f8fafc;">
-            <i class="fa fa-briefcase text-success fs-2 mb-2"></i>
             <h6 class="fw-bold text-dark fs-13 mb-1">Bạn đang tìm kiếm việc làm?</h6>
             <p class="fs-11 text-muted mb-3">Hàng ngàn việc làm hấp dẫn lương cao đang chờ đón hồ sơ ứng tuyển của bạn.</p>
-            <a href="{{ route('jobs') }}" class="btn btn-success rounded-pill px-3 py-1.5 fs-12 fw-semibold">
+            <a href="{{ route('jobs') }}" class="btn btn-success rounded-pill px-3 py-2 fs-12 fw-semibold">
               Khám phá việc làm &rarr;
             </a>
           </div>
@@ -204,5 +248,6 @@
 
     </div>
   </div>
+</div>
 </div>
 @endsection

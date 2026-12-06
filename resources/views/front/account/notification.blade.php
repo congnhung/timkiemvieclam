@@ -139,12 +139,22 @@
               </p>
             </div>
             <div class="d-flex flex-wrap gap-2">
-              <form action="{{ route('account.notifications.markAllRead') }}" method="POST" class="d-inline m-0">
-                @csrf
-                <button type="submit" class="tw-notif-btn-outline" style="cursor:pointer;">
-                  <i class="fa fa-check-square-o text-success"></i> Đánh dấu đã đọc tất cả
-                </button>
-              </form>
+              @if ($mergedNotifications->count())
+                <form action="{{ route('account.notifications.markAllRead') }}" method="POST" class="d-inline m-0">
+                  @csrf
+                  <button type="submit" class="tw-notif-btn-outline" style="cursor:pointer;">
+                    <i class="fa fa-check-square-o text-success"></i> Đánh dấu đã đọc tất cả
+                  </button>
+                </form>
+                <form action="{{ route('account.notifications.clearAll') }}" method="POST" class="d-inline m-0"
+                  onsubmit="return confirm('Bạn có chắc chắn muốn xóa TẤT CẢ thông báo của mình?');">
+                  @csrf
+                  @method('DELETE')
+                  <button type="submit" class="tw-notif-btn-outline" style="cursor:pointer; color: #dc2626 !important; border-color: #fecaca; background: #fef2f2;">
+                    <i class="fa fa-trash-o"></i> Xóa tất cả
+                  </button>
+                </form>
+              @endif
               <a href="{{ route('account.myJobApplication') }}" class="tw-notif-btn-outline">
                 Việc làm đã ứng tuyển &rarr;
               </a>
@@ -282,6 +292,10 @@
                             @if ($item->type == 'interview')
                               <a href="{{ route('account.myJobApplication') }}" class="tw-notif-btn-primary" style="background: #0284c7; border-color: #0284c7;">
                                 Xem chi tiết lịch & link họp
+                              </a>
+                            @elseif ($item->type == 'hired')
+                              <a href="{{ route('account.myJobApplication') }}" class="tw-notif-btn-primary">
+                                Xem Thư mời nhận việc (Offer)
                               </a>
                             @endif
                           </div>

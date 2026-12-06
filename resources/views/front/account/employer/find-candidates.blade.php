@@ -56,11 +56,23 @@
   </div>
 
   <form action="{{ route('employer.findCandidates') }}" method="GET" class="row g-2 align-items-center">
-    <div class="col-md-6">
+    @if ($employerJobs->isNotEmpty())
+      <div class="col-md-4">
+        <select name="ai_job_id" class="form-select" onchange="this.form.submit()" style="border-color: #10b981;">
+          <option value="">AI chấm điểm theo vị trí đang tuyển...</option>
+          @foreach ($employerJobs as $eJob)
+            <option value="{{ $eJob->id }}" {{ (string) Request::get('ai_job_id') === (string) $eJob->id ? 'selected' : '' }}>
+              AI Quét cho: {{ Str::limit(strip_tags($eJob->title), 42) }}
+            </option>
+          @endforeach
+        </select>
+      </div>
+    @endif
+    <div class="{{ $employerJobs->isNotEmpty() ? 'col-md-3' : 'col-md-6' }}">
       <input type="text" name="keyword" value="{{ Request::get('keyword') }}" class="form-control"
-        placeholder="Nhập chức danh, kỹ năng (VD: Kế toán, PHP Laravel, Marketing, Excel)...">
+        placeholder="Chức danh, kỹ năng (PHP, Kế toán...)...">
     </div>
-    <div class="col-md-4">
+    <div class="col-md-3">
       <select name="province" class="form-select">
         <option value="">Tất cả Tỉnh / Thành phố</option>
         @foreach ($provinces as $prov)
@@ -72,10 +84,37 @@
     </div>
     <div class="col-md-2 d-grid">
       <button type="submit" class="btn text-white" style="background: #00b14f; border-color: #00b14f; height: 40px;">
-        <i class="fa fa-search"></i> <span>Tìm ứng viên</span>
+        <i class="fa fa-search"></i> <span>Tìm / Quét AI</span>
       </button>
     </div>
   </form>
+
+  @if (!empty($selectedAiJob) && !empty($aiPoolSummary))
+    <div class="mt-3 p-3 rounded-3 border" style="background: linear-gradient(135deg, #ecfdf5 0%, #f0f9ff 100%); border-color: #a7f3d0 !important;">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <div>
+          <div class="fw-bold text-dark" style="font-size: 14px;">
+            <i class="fa fa-magic text-success me-1"></i>
+            Kết quả AI quét kho CV cho vị trí: <span style="color: #047857;">{{ strip_tags($selectedAiJob->title) }}</span>
+          </div>
+          <div class="text-muted mt-1" style="font-size: 13px;">
+            Hệ thống đã phân tích <strong>{{ $aiPoolSummary['total_pool'] }} CV</strong>: phát hiện
+            <strong class="text-success">{{ $aiPoolSummary['matched_count'] }} CV phù hợp (&ge;55% — {{ $aiPoolSummary['match_rate'] }}%)</strong>,
+            trong đó <strong class="text-primary">{{ $aiPoolSummary['high_count'] }} CV rất phù hợp (&ge;75%)</strong> và
+            <strong>{{ $aiPoolSummary['medium_count'] }} CV tiềm năng</strong>. Danh sách bên dưới đã tự động sắp xếp từ cao xuống thấp.
+          </div>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+          @if (Request::get('only_matched') === '1')
+            <a href="{{ route('employer.findCandidates', array_merge(request()->except('only_matched', 'page'))) }}" class="btn btn-sm btn-light border">Hiện tất cả CV</a>
+          @else
+            <a href="{{ route('employer.findCandidates', array_merge(request()->except('page'), ['only_matched' => '1'])) }}" class="btn btn-sm text-white" style="background: #00b14f;">Chỉ hiện {{ $aiPoolSummary['matched_count'] }} CV phù hợp</a>
+          @endif
+          <a href="{{ route('employer.findCandidates') }}" class="btn btn-sm btn-outline-secondary">Tắt lọc AI</a>
+        </div>
+      </div>
+    </div>
+  @endif
 </div>
 
 @if ($resumes->isNotEmpty())
@@ -108,9 +147,20 @@
                   <h6 class="text-dark mb-0 text-truncate" style="font-size: 15px !important;" title="{{ $candDisplayName }}">
                     {{ $candDisplayName }}
                   </h6>
-                  <span class="badge rounded-pill flex-shrink-0" style="background: #ecfdf5; color: #047857; font-size: 11px !important; font-weight: 500 !important; padding: 4px 9px;">
-                    Đang tìm việc
-                  </span>
+                  @if (isset($aiScoreMap[$cv->id]))
+                    @php
+                      $aiS = $aiScoreMap[$cv->id]['score'];
+                      $aiBg = $aiS >= 75 ? '#ecfdf5' : ($aiS >= 55 ? '#e0f2fe' : '#f1f5f9');
+                      $aiFg = $aiS >= 75 ? '#047857' : ($aiS >= 55 ? '#0369a1' : '#64748b');
+                    @endphp
+                    <span class="badge rounded-pill flex-shrink-0" style="background: {{ $aiBg }}; color: {{ $aiFg }}; font-size: 11.5px !important; font-weight: 700 !important; padding: 4px 10px;">
+                      AI Match: {{ $aiS }}%
+                    </span>
+                  @else
+                    <span class="badge rounded-pill flex-shrink-0" style="background: #ecfdf5; color: #047857; font-size: 11px !important; font-weight: 500 !important; padding: 4px 9px;">
+                      Đang tìm việc
+                    </span>
+                  @endif
                 </div>
                 <div class="text-truncate mt-1" style="font-size: 13px; font-weight: 500; color: #00b14f;">
                   {{ $cv->candidate_title ?: ($cv->title ?: 'Ứng viên tiềm năng') }}
@@ -195,7 +245,7 @@
             <label for="inviteJobId" class="form-label">Chọn vị trí đang tuyển của công ty bạn <span class="text-danger">*</span></label>
             <select id="inviteJobId" class="form-select">
               @foreach ($employerJobs as $eJob)
-                <option value="{{ $eJob->id }}">{{ strip_tags($eJob->title) }} ({{ $eJob->salary ?: 'Thỏa thuận' }})</option>
+                <option value="{{ $eJob->id }}" {{ (!empty($selectedAiJob) && $selectedAiJob->id === $eJob->id) ? 'selected' : '' }}>{{ strip_tags($eJob->title) }} ({{ $eJob->salary ?: 'Thỏa thuận' }})</option>
               @endforeach
             </select>
           </div>
