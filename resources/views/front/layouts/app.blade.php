@@ -3,8 +3,18 @@
 
 <head>
   <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
-  <title>TopWork - Việc làm hàng đầu</title>
-  <meta name="description" content="" />
+  <title>@yield('title', 'TopWork - Website Tuyển dụng và Tìm kiếm Việc làm Hàng đầu')</title>
+  <meta name="description" content="@yield('meta_description', 'Tìm kiếm việc làm uy tín, tạo CV trực tuyến chuẩn ATS, đánh giá độ phù hợp bằng AI và kết nối trực tiếp với nhà tuyển dụng hàng đầu.')" />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="{{ url()->current() }}" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="@yield('title', 'TopWork - Website Tuyển dụng và Tìm kiếm Việc làm Hàng đầu')" />
+  <meta property="og:description" content="@yield('meta_description', 'Tìm kiếm việc làm uy tín, tạo CV trực tuyến chuẩn ATS, đánh giá độ phù hợp bằng AI và kết nối trực tiếp với nhà tuyển dụng hàng đầu.')" />
+  <meta property="og:url" content="{{ url()->current() }}" />
+  <meta property="og:image" content="{{ asset('assets/user/images/logo_web.jpg') }}" />
+  @if(env('GOOGLE_SITE_VERIFICATION'))
+    <meta name="google-site-verification" content="{{ env('GOOGLE_SITE_VERIFICATION') }}" />
+  @endif
   <meta name="viewport"
     content="width=device-width, initial-scale=1, shrink-to-fit=no, maximum-scale=1, user-scalable=no" />
   <meta name="HandheldFriendly" content="True" />

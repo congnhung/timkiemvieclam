@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Pagination\Paginator;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\View;
 use Carbon\Carbon;
 use App\Models\Job;
@@ -24,6 +25,10 @@ class AppServiceProvider extends ServiceProvider
    */
   public function boot(): void
   {
+    if (app()->environment('production')) {
+      URL::forceScheme('https');
+    }
+
     // Thiết lập ngôn ngữ mặc định của Carbon là tiếng Việt
     Carbon::setLocale('vi');
     Paginator::useBootstrapFive();

@@ -25,8 +25,11 @@ use App\Http\Controllers\user\AiAssistantController;
 use App\Http\Controllers\user\ChatController;
 use App\Http\Controllers\user\CompanyController;
 use App\Http\Controllers\user\RecruitmentWorkflowController;
+use App\Http\Controllers\SitemapController;
 use App\Http\Controllers\UserReportController;
 use Illuminate\Support\Facades\Route;
+
+Route::get('/sitemap.xml', [SitemapController::class, 'index'])->name('sitemap');
 
 Route::post('/submit-support-report', [UserReportController::class, 'store'])->name('user.report.store');
 Route::post('/ai-chat', [AiAssistantController::class, 'chat'])->name('ai.chat');
