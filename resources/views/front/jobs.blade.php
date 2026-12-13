@@ -462,19 +462,10 @@
             <input type="text" id="aiSearchInput" class="tw-ai-input" 
               placeholder="Nhập yêu cầu: Ví dụ: Lập trình PHP ở Hà Nội lương > 15 triệu..." autocomplete="off">
             <button type="submit" class="tw-ai-submit-btn" id="aiSearchBtn">
-              <span>Tìm kiếm</span>
+              <span>Tìm kiếm bằng AI</span>
             </button>
           </div>
         </form>
-
-        <div class="tw-ai-chips">
-          <span class="tw-ai-chips-label">Gợi ý:</span>
-          <button type="button" class="tw-ai-chip" data-prompt="Lập trình viên PHP Laravel">Lập trình Laravel</button>
-          <button type="button" class="tw-ai-chip" data-prompt="Việc làm tại Hà Nội lương trên 15 triệu">Hà Nội > 15 triệu</button>
-          <button type="button" class="tw-ai-chip" data-prompt="Việc làm tại Thành phố Hồ Chí Minh">TP. Hồ Chí Minh</button>
-          <button type="button" class="tw-ai-chip" data-prompt="Kế toán">Kế toán</button>
-          <button type="button" class="tw-ai-chip" data-prompt="Việc làm thực tập mới ra trường">Thực tập / Mới ra trường</button>
-        </div>
 
         {{-- Khung hiển thị kết quả AI --}}
         <div id="aiSearchResults" class="tw-ai-results" style="display: none;">
