@@ -157,15 +157,15 @@
   {{-- Candidates Table --}}
   @if ($applications->isNotEmpty())
     <div class="table-responsive">
-      <table class="table align-middle table-hover mb-0" style="font-size: 13.5px;">
+      <table class="table align-middle table-hover mb-0 ats-candidates-table" style="font-size: 13px; width: 100%;">
         <thead class="table-light">
           <tr>
-            <th class="py-3">Ứng viên</th>
-            <th class="py-3">Vị trí ứng tuyển</th>
-            <th class="py-3 text-center">AI Match</th>
-            <th class="py-3">Hồ sơ CV</th>
-            <th class="py-3">Trạng thái</th>
-            <th class="py-3 text-end">Thao tác</th>
+            <th class="py-2.5 px-2" style="width: 21%;">Ứng viên</th>
+            <th class="py-2.5 px-2" style="width: 24%;">Vị trí ứng tuyển</th>
+            <th class="py-2.5 px-2 text-center text-nowrap" style="width: 10%;">AI Match</th>
+            <th class="py-2.5 px-2 text-center text-nowrap" style="width: 12%;">Hồ sơ CV</th>
+            <th class="py-2.5 px-2 text-center text-nowrap" style="width: 12%;">Trạng thái</th>
+            <th class="py-2.5 px-2 text-end text-nowrap" style="width: 21%;">Thao tác</th>
           </tr>
         </thead>
         <tbody>
@@ -176,65 +176,66 @@
               $scoreColor = $score >= 80 ? '#16a34a' : ($score >= 65 ? '#0284c7' : '#d97706');
             @endphp
             <tr>
-              <td class="py-3">
-                <div class="fw-bold text-dark">{{ $app->user->fullname ?? 'Ứng viên' }}</div>
-                <div class="text-muted small">{{ $app->user->email ?? '' }} · {{ $app->user->mobile ?? 'Chưa có SĐT' }}</div>
+              <td class="py-2.5 px-2">
+                <div class="fw-bold text-dark text-truncate" style="max-width: 175px;">{{ $app->user->fullname ?? 'Ứng viên' }}</div>
+                <div class="text-muted text-truncate" style="font-size: 11.5px; max-width: 175px;" title="{{ $app->user->email ?? '' }}">{{ $app->user->email ?? '' }}</div>
+                <div class="text-muted" style="font-size: 11.5px;">{{ $app->user->mobile ?? 'Chưa có SĐT' }}</div>
                 @if (!empty($app->cover_letter))
-                  <button type="button" class="btn btn-sm p-0 mt-0.5 text-decoration-none fw-semibold" style="font-size: 11.5px; color: #0284c7;"
+                  <button type="button" class="btn btn-sm p-0 mt-0.5 text-decoration-none fw-semibold" style="font-size: 11px; color: #0284c7;"
                     data-bs-toggle="modal" data-bs-target="#atsCoverModal{{ $app->id }}">
                     <i class="fa fa-envelope-open-o me-1"></i>Đọc thư giới thiệu
                   </button>
                 @endif
                 <div id="hrNotePreview{{ $app->id }}" class="mt-1 {{ empty($app->hr_note) ? 'd-none' : '' }}">
-                  <span class="d-inline-block px-2 py-1 rounded-2"
-                    style="background: #fffbeb; color: #92400e; border: 1px solid #fde68a; font-size: 11.5px; max-width: 260px; white-space: normal; line-height: 1.4;">
+                  <span class="d-inline-block px-2 py-0.5 rounded-2"
+                    style="background: #fffbeb; color: #92400e; border: 1px solid #fde68a; font-size: 11px; max-width: 180px; white-space: normal; line-height: 1.35;">
                     <i class="fa fa-sticky-note-o me-1"></i><strong>HR:</strong>
                     <span id="hrNoteText{{ $app->id }}">{{ $app->hr_note }}</span>
                   </span>
                 </div>
               </td>
-              <td class="py-3">
-                <a href="{{ route('JobDetail_employer', $app->job_id) }}" class="fw-semibold text-dark text-decoration-none d-block text-truncate mb-1" style="max-width: 240px;">
+              <td class="py-2.5 px-2">
+                <a href="{{ route('JobDetail_employer', $app->job_id) }}" class="fw-semibold text-dark text-decoration-none d-block text-truncate mb-1" style="max-width: 195px;" title="{{ strip_tags($app->job->title ?? 'Công việc') }}">
                   {{ strip_tags($app->job->title ?? 'Công việc') }}
                 </a>
                 <div class="d-flex flex-wrap align-items-center gap-1 mb-1">
                   @if (!empty($app->job->department))
                     <a href="{{ route('employer.candidates', array_merge(request()->except(['job_id', 'page']), ['department' => $app->job->department, 'page' => 1])) }}"
                       class="badge rounded-pill text-decoration-none"
-                      style="background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; font-size: 10.5px; font-weight: 600;">
+                      style="background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; font-size: 10px; font-weight: 600;">
                       <i class="fa fa-sitemap me-0.5"></i> {{ $app->job->department }}
                     </a>
                   @endif
                   @if (!empty($app->job->career))
                     <a href="{{ route('employer.candidates', array_merge(request()->except(['job_id', 'page']), ['career_id' => $app->job->career_id, 'page' => 1])) }}"
                       class="badge rounded-pill text-decoration-none"
-                      style="background: #f8fafc; color: #475569; border: 1px solid #e2e8f0; font-size: 10.5px; font-weight: 500;">
+                      style="background: #f8fafc; color: #475569; border: 1px solid #e2e8f0; font-size: 10px; font-weight: 500;">
                       {{ $app->job->career->name }}
                     </a>
                   @endif
                 </div>
-                <small class="text-muted">Nộp: {{ \Carbon\Carbon::parse($app->applied_date ?? $app->created_at)->format('d/m/Y') }}</small>
+                <small class="text-muted" style="font-size: 11px;">Nộp: {{ \Carbon\Carbon::parse($app->applied_date ?? $app->created_at)->format('d/m/Y') }}</small>
                 @if ($app->viewed_at)
-                  <span class="text-success small ms-1"><i class="fa fa-eye"></i> Đã xem</span>
+                  <span class="text-success ms-1" style="font-size: 11px;"><i class="fa fa-eye"></i> Đã xem</span>
                 @else
                   <span class="badge bg-danger-subtle text-danger ms-1" style="font-size: 10px;">Mới</span>
                 @endif
               </td>
-              <td class="py-3 text-center">
+              <td class="py-2.5 px-1 text-center text-nowrap">
                 @if ($score)
-                  <button type="button" id="atsAiScoreBtn{{ $app->id }}" class="btn btn-sm fw-bold rounded-pill px-2.5 py-1"
-                    style="background: {{ $scoreBg }}; color: {{ $scoreColor }}; font-size: 12px;"
+                  <button type="button" id="atsAiScoreBtn{{ $app->id }}" class="btn btn-sm fw-bold rounded-pill px-2 py-1"
+                    style="background: {{ $scoreBg }}; color: {{ $scoreColor }}; font-size: 11.5px;"
                     data-bs-toggle="modal" data-bs-target="#atsAiModal{{ $app->id }}">
                     ✨ <span id="atsAiScoreNum{{ $app->id }}">{{ $score }}</span>%
                   </button>
                 @else
                   <button type="button" id="atsAiScoreBtn{{ $app->id }}" class="btn btn-sm btn-outline-secondary rounded-pill px-2 py-0.5"
-                    style="font-size: 11.5px;" onclick="rescoreWithGemini({{ $app->id }})">
+                    style="font-size: 11px;" onclick="rescoreWithGemini({{ $app->id }})">
                     ✨ Chấm AI
                   </button>
                 @endif
               </td>
-              <td class="py-3">
+              <td class="py-2.5 px-1 text-center text-nowrap">
                 @php
                   $previewResumeId = $app->resume_id;
                   if (!$previewResumeId && !empty($app->cv_path) && str_starts_with($app->cv_path, 'online:')) {
@@ -245,53 +246,55 @@
                   }
                 @endphp
                 @if ($app->cv_type === 'quick' || $app->cv_path === 'quick:no_cv')
-                  <button type="button" class="btn btn-sm py-1 px-2.5 fw-semibold"
-                    style="font-size: 12px; background: #ecfeff; color: #0e7490; border: 1px solid #a5f3fc;"
+                  <button type="button" class="btn btn-sm py-1 px-2 fw-semibold"
+                    style="font-size: 11.5px; background: #ecfeff; color: #0e7490; border: 1px solid #a5f3fc;"
                     data-bs-toggle="modal" data-bs-target="#atsQuickModal{{ $app->id }}">
                     <i class="fa fa-bolt me-1"></i>Hồ sơ nhanh
                   </button>
                 @elseif ($previewResumeId)
-                  <a href="{{ route('cv.preview', $previewResumeId) }}" target="_blank" class="btn btn-sm btn-outline-success py-1 px-2.5" style="font-size: 12px;">
+                  <a href="{{ route('cv.preview', $previewResumeId) }}" target="_blank" class="btn btn-sm btn-outline-success py-1 px-2" style="font-size: 11.5px;">
                     <i class="fa fa-id-card-o me-1"></i>CV Online
                   </a>
                 @elseif (!empty($app->cv_path) && !str_starts_with($app->cv_path, 'online:'))
-                  <a href="{{ route('view-cv', $app->cv_path) }}" target="_blank" class="btn btn-sm btn-outline-primary py-1 px-2.5" style="font-size: 12px;">
+                  <a href="{{ route('view-cv', $app->cv_path) }}" target="_blank" class="btn btn-sm btn-outline-primary py-1 px-2" style="font-size: 11.5px;">
                     <i class="fa fa-file-pdf-o me-1"></i>Xem CV
                   </a>
                 @else
                   <span class="badge bg-light text-muted border py-1 px-2" style="font-size: 11px;">Chưa có CV</span>
                 @endif
               </td>
-              <td class="py-3">
+              <td class="py-2.5 px-1 text-center text-nowrap">
                 @if ($app->status == 1)
-                  <span class="badge rounded-pill" style="background: #f1f5f9; color: #334155;">Đã tiếp nhận</span>
+                  <span class="badge rounded-pill" style="background: #f1f5f9; color: #334155; font-size: 11px;">Đã tiếp nhận</span>
                 @elseif ($app->status == 2)
-                  <span class="badge rounded-pill" style="background: #e0f2fe; color: #0284c7;">Mời phỏng vấn</span>
+                  <span class="badge rounded-pill" style="background: #e0f2fe; color: #0284c7; font-size: 11px;">Mời phỏng vấn</span>
                   <div class="mt-1">
-                    <span class="badge rounded-pill" style="background: #ede9fe; color: #6d28d9; font-size: 10.5px;">
+                    <span class="badge rounded-pill" style="background: #ede9fe; color: #6d28d9; font-size: 10px;">
                       Vòng {{ $app->current_round_number }}
                     </span>
                   </div>
                 @elseif ($app->status == 3)
-                  <span class="badge rounded-pill" style="background: #dcfce7; color: #15803d;">Trúng tuyển</span>
+                  <span class="badge rounded-pill" style="background: #dcfce7; color: #15803d; font-size: 11px;">Trúng tuyển</span>
                 @elseif ($app->status == 4)
-                  <span class="badge rounded-pill" style="background: #fee2e2; color: #b91c1c;">Chưa phù hợp</span>
+                  <span class="badge rounded-pill" style="background: #fee2e2; color: #b91c1c; font-size: 11px;">Chưa phù hợp</span>
                 @else
-                  <span class="badge rounded-pill" style="background: #fef3c7; color: #b45309;">Chờ duyệt</span>
+                  <span class="badge rounded-pill" style="background: #fef3c7; color: #b45309; font-size: 11px;">Chờ duyệt</span>
                 @endif
               </td>
-              <td class="py-3 text-end text-nowrap">
-                <button type="button" id="hrNoteBtn{{ $app->id }}"
-                  class="btn btn-sm fw-semibold px-2.5 py-1 me-1"
-                  style="font-size: 12px; {{ !empty($app->hr_note) ? 'background: #fffbeb; color: #b45309; border: 1px solid #fcd34d;' : 'background: #f8fafc; color: #475569; border: 1px solid #cbd5e1;' }}"
-                  data-bs-toggle="modal" data-bs-target="#atsHrNoteModal{{ $app->id }}"
-                  title="Ghi chú đánh giá nội bộ HR (Ứng viên không nhìn thấy)">
-                  <i class="fa fa-sticky-note-o me-1"></i>Ghi chú
-                </button>
-                <button type="button" class="btn btn-sm text-white fw-semibold px-3 py-1" style="background: #00b14f; font-size: 12px;"
-                  data-bs-toggle="modal" data-bs-target="#atsProcessModal{{ $app->id }}">
-                  Xử lý & Hẹn lịch
-                </button>
+              <td class="py-2.5 px-2 text-end text-nowrap">
+                <div class="d-inline-flex align-items-center justify-content-end gap-1">
+                  <button type="button" id="hrNoteBtn{{ $app->id }}"
+                    class="btn btn-sm fw-semibold px-2 py-1"
+                    style="font-size: 11.5px; {{ !empty($app->hr_note) ? 'background: #fffbeb; color: #b45309; border: 1px solid #fcd34d;' : 'background: #f8fafc; color: #475569; border: 1px solid #cbd5e1;' }}"
+                    data-bs-toggle="modal" data-bs-target="#atsHrNoteModal{{ $app->id }}"
+                    title="Ghi chú đánh giá nội bộ HR (Ứng viên không nhìn thấy)">
+                    <i class="fa fa-sticky-note-o"></i> Ghi chú
+                  </button>
+                  <button type="button" class="btn btn-sm text-white fw-semibold px-2 py-1" style="background: #00b14f; font-size: 11.5px;"
+                    data-bs-toggle="modal" data-bs-target="#atsProcessModal{{ $app->id }}">
+                    Xử lý & Hẹn lịch
+                  </button>
+                </div>
               </td>
             </tr>
           @endforeach
