@@ -99,7 +99,7 @@
                 <span class="text-dark fw-medium">{{ $activeJobsCount }} vị trí đang tuyển</span>
 
                 <span class="text-secondary">•</span>
-                <span class="text-dark fw-medium"><span id="companyFollowersCount">{{ $followersCount ?? 0 }}</span> người theo dõi</span>
+                <span class="text-dark fw-medium"><span id="companyFollowersCount" style="font-size: inherit;">{{ $followersCount ?? 0 }}</span> người theo dõi</span>
               </div>
 
               <!-- Actions Buttons (Clean & minimal) -->
@@ -112,7 +112,7 @@
                   <button type="button" id="btnFollowCompany" onclick="toggleFollowCompany({{ $employer->id }})"
                     class="tw-btn {{ !empty($isFollowing) ? 'tw-btn-primary' : 'tw-btn-outline' }}"
                     style="font-size: 13px; padding: 7px 16px;">
-                    <span id="followCompanyText">{{ !empty($isFollowing) ? '✓ Đang theo dõi' : '+ Theo dõi công ty' }}</span>
+                    <span id="followCompanyText" style="font-size: inherit;">{{ !empty($isFollowing) ? '✓ Đang theo dõi' : '+ Theo dõi công ty' }}</span>
                   </button>
                 @endif
 

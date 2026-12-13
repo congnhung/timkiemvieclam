@@ -201,6 +201,11 @@ h1, h2, h3, h4, h5, h6, b, strong, th, .fw-bold, .font-weight-bold {
   font-weight: 700;
 }
 
+/* Chặn lỗi style.css cũ đặt span { font-size: 1.25em } làm phình to chữ lồng trong span/button */
+span span, button span, .tw-btn span {
+  font-size: inherit;
+}
+
 html { scroll-behavior: smooth; }
 
 /* ===================================================
