@@ -51,19 +51,11 @@
             @endif
             {{-- Array Of Links --}}
             @if (is_array($element))
-              @php
-                // Số trang hiển thị xung quanh trang hiện tại
-                $start = max($paginator->currentPage() - 2, 1);
-                $end = min($paginator->currentPage() + 2, $paginator->lastPage());
-              @endphp
-
-              @foreach (range($start, $end) as $page)
+              @foreach ($element as $page => $url)
                 @if ($page == $paginator->currentPage())
-                  <li class="page-item active" aria-current="page"><span class="page-link">{{ $page }}</span>
-                  </li>
+                  <li class="page-item active" aria-current="page"><span class="page-link">{{ $page }}</span></li>
                 @else
-                  <li class="page-item"><a class="page-link" href="{{ $paginator->url($page) }}">{{ $page }}</a>
-                  </li>
+                  <li class="page-item"><a class="page-link" href="{{ $url }}">{{ $page }}</a></li>
                 @endif
               @endforeach
             @endif
