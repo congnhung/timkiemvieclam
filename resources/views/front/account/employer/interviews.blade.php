@@ -126,14 +126,13 @@
   {{-- Interviews List --}}
   @if ($interviews->isNotEmpty())
     <div class="table-responsive">
-      <table class="table align-middle table-hover mb-0">
+      <table class="table align-middle table-hover mb-0" style="font-size: 13px; width: 100%;">
         <thead class="table-light">
           <tr>
-            <th class="py-3">Ứng viên & Hồ sơ</th>
-            <th class="py-3">Vị trí ứng tuyển</th>
-            <th class="py-3">Thời gian & Địa điểm PV</th>
-            <th class="py-3">Kết quả / Trạng thái</th>
-            <th class="py-3 text-end">Chốt kết quả & Thao tác</th>
+            <th class="py-2.5 px-2" style="width: 28%;">Ứng viên & Vị trí</th>
+            <th class="py-2.5 px-2" style="width: 29%;">Lịch & Địa điểm phỏng vấn</th>
+            <th class="py-2.5 px-2" style="width: 19%;">Trạng thái</th>
+            <th class="py-2.5 px-2 text-end" style="width: 24%;">Chốt kết quả & Thao tác</th>
           </tr>
         </thead>
         <tbody>
@@ -142,61 +141,57 @@
               $ivDate = !empty($app->interview_date) ? \Carbon\Carbon::parse($app->interview_date) : null;
               $isToday = $ivDate && $ivDate->isToday();
               $isPast = $ivDate && $ivDate->isPast() && !$isToday;
+              $previewResumeId = $app->resume_id;
+              if (!$previewResumeId && !empty($app->cv_path) && str_starts_with($app->cv_path, 'online:')) {
+                  $parsedId = (int) str_replace('online:', '', $app->cv_path);
+                  if ($parsedId && \App\Models\Resume::where('id', $parsedId)->exists()) {
+                      $previewResumeId = $parsedId;
+                  }
+              }
+              $rounds = $app->interviews ?? collect();
+              $curRoundNum = $app->current_round_number;
+              $curRoundName = $app->current_round_name;
             @endphp
             <tr>
-              <td class="py-3">
-                <div class="fw-semibold text-dark">{{ $app->user->fullname ?? 'Ứng viên' }}</div>
-                <div class="text-muted small">{{ $app->user->mobile ?? 'Chưa có SĐT' }} · {{ $app->user->email ?? '' }}</div>
-                <div class="d-flex align-items-center gap-2 mt-1">
-                  @php
-                    $previewResumeId = $app->resume_id;
-                    if (!$previewResumeId && !empty($app->cv_path) && str_starts_with($app->cv_path, 'online:')) {
-                        $parsedId = (int) str_replace('online:', '', $app->cv_path);
-                        if ($parsedId && \App\Models\Resume::where('id', $parsedId)->exists()) {
-                            $previewResumeId = $parsedId;
-                        }
-                    }
-                  @endphp
-                  @if ($app->cv_type === 'quick' || $app->cv_path === 'quick:no_cv')
-                    <span class="badge rounded-pill" style="background: #ecfeff; color: #0e7490; border: 1px solid #a5f3fc; font-size: 10.5px !important;">
-                      <i class="fa fa-bolt me-1"></i>Ứng tuyển nhanh (Không CV)
-                    </span>
-                  @elseif ($previewResumeId)
-                    <a href="{{ route('cv.preview', $previewResumeId) }}" target="_blank" class="small text-decoration-none fw-medium" style="color: #00b14f;">
-                      <i class="fa fa-id-card-o me-1"></i>Xem CV Online
-                    </a>
-                  @elseif (!empty($app->cv_path) && !str_starts_with($app->cv_path, 'online:'))
-                    <a href="{{ route('view-cv', $app->cv_path) }}" target="_blank" class="small text-decoration-none fw-medium" style="color: #0284c7;">
-                      <i class="fa fa-file-pdf-o me-1"></i>Xem file CV
-                    </a>
-                  @else
-                    <span class="text-muted small" style="font-size: 11px;">Chưa có CV</span>
-                  @endif
+              {{-- Cột 1: Ứng viên + Vị trí + CV + AI Match gọn gàng --}}
+              <td class="py-3 px-2">
+                <div class="d-flex align-items-center flex-wrap gap-1.5 mb-0.5">
+                  <span class="fw-bold text-dark">{{ $app->user->fullname ?? 'Ứng viên' }}</span>
                   @if ($app->ai_match_score)
-                    <span class="badge rounded-pill" style="background: #ecfdf5; color: #047857; font-size: 10.5px !important;">
+                    <span class="badge rounded-pill" style="background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; font-size: 10.5px !important;">
                       AI {{ $app->ai_match_score }}%
                     </span>
                   @endif
                 </div>
-              </td>
-
-              <td class="py-3">
-                <a href="{{ route('JobDetail_employer', $app->job_id) }}" class="fw-medium text-dark text-decoration-none d-block" style="max-width: 200px;">
-                  {{ strip_tags($app->job->title ?? 'Vị trí tuyển dụng') }}
+                <a href="{{ route('JobDetail_employer', $app->job_id) }}" class="fw-medium text-primary text-decoration-none d-block text-truncate mb-0.5" style="max-width: 250px; font-size: 12.5px;" title="{{ strip_tags($app->job->title ?? 'Vị trí tuyển dụng') }}">
+                  <i class="fa fa-briefcase me-1"></i>{{ strip_tags($app->job->title ?? 'Vị trí tuyển dụng') }}
                 </a>
-                @if (!empty($app->interview_contact))
-                  <small class="text-muted d-block">HR: {{ $app->interview_contact }}</small>
-                @endif
+                <div class="text-muted text-truncate mb-1" style="font-size: 11.5px; max-width: 250px;" title="{{ ($app->user->mobile ?? '') . ' · ' . ($app->user->email ?? '') }}">
+                  {{ $app->user->mobile ?? 'Chưa có SĐT' }} · {{ $app->user->email ?? '' }}
+                </div>
+                <div>
+                  @if ($app->cv_type === 'quick' || $app->cv_path === 'quick:no_cv')
+                    <span class="badge rounded-pill" style="background: #ecfeff; color: #0e7490; border: 1px solid #a5f3fc; font-size: 10.5px !important;">
+                      <i class="fa fa-bolt me-1"></i>Ứng tuyển nhanh
+                    </span>
+                  @elseif ($previewResumeId)
+                    <a href="{{ route('cv.preview', $previewResumeId) }}" target="_blank" class="text-decoration-none fw-semibold text-nowrap" style="color: #00b14f; font-size: 12px;">
+                      <i class="fa fa-id-card-o me-1"></i>Xem CV Online
+                    </a>
+                  @elseif (!empty($app->cv_path) && !str_starts_with($app->cv_path, 'online:'))
+                    <a href="{{ route('view-cv', $app->cv_path) }}" target="_blank" class="text-decoration-none fw-semibold text-nowrap" style="color: #0284c7; font-size: 12px;">
+                      <i class="fa fa-file-pdf-o me-1"></i>Xem file CV
+                    </a>
+                  @else
+                    <span class="text-muted" style="font-size: 11.5px;">Chưa có CV</span>
+                  @endif
+                </div>
               </td>
 
-              <td class="py-3">
-                @php
-                  $rounds = $app->interviews ?? collect();
-                  $curRoundNum = $app->current_round_number;
-                  $curRoundName = $app->current_round_name;
-                @endphp
+              {{-- Cột 2: Vòng PV + Thời gian + Địa điểm + Liên hệ HR --}}
+              <td class="py-3 px-2">
                 <div class="mb-1 d-flex flex-wrap align-items-center gap-1">
-                  <span class="badge rounded-pill" style="background: #ede9fe; color: #6d28d9; border: 1px solid #ddd6fe; font-size: 11px !important;">
+                  <span class="badge rounded-pill text-truncate" style="background: #ede9fe; color: #6d28d9; border: 1px solid #ddd6fe; font-size: 10.5px !important; max-width: 245px;" title="{{ $curRoundName }}">
                     {{ $curRoundName }}
                   </span>
                   @if ($rounds->count() > 1)
@@ -214,8 +209,8 @@
                 </div>
 
                 @if ($ivDate)
-                  <div class="fw-semibold text-dark">
-                    {{ $ivDate->format('H:i - d/m/Y') }}
+                  <div class="fw-semibold text-dark" style="font-size: 13px;">
+                    <i class="fa fa-calendar-o text-muted me-1"></i>{{ $ivDate->format('H:i - d/m/Y') }}
                     @if ($isToday && $app->status == 2)
                       <span class="badge rounded-pill bg-danger ms-1" style="font-size: 10px !important;">Hôm nay</span>
                     @elseif ($isPast && $app->status == 2)
@@ -230,26 +225,34 @@
                   @if ($app->interview_type === 'online')
                     <span class="badge rounded-pill" style="background: #e0f2fe; color: #0369a1; font-size: 10.5px !important;">Online</span>
                     @if (!empty($app->interview_location) && str_starts_with($app->interview_location, 'http'))
-                      <a href="{{ $app->interview_location }}" target="_blank" class="small fw-semibold text-decoration-none ms-1" style="color: #00b14f;">
+                      <a href="{{ $app->interview_location }}" target="_blank" class="fw-semibold text-decoration-none ms-1" style="color: #00b14f; font-size: 12px;">
                         Vào phòng họp &rarr;
                       </a>
                     @endif
                   @elseif (!empty($app->interview_location))
-                    <span class="text-muted small"><i class="fa fa-map-marker me-1"></i>{{ Str::limit($app->interview_location, 38) }}</span>
+                    <div class="text-muted text-truncate" style="font-size: 11.5px; max-width: 255px;" title="{{ $app->interview_location }}">
+                      <i class="fa fa-map-marker me-1"></i>{{ $app->interview_location }}
+                    </div>
+                  @endif
+                  @if (!empty($app->interview_contact))
+                    <div class="text-muted text-truncate mt-0.5" style="font-size: 11px; max-width: 255px;" title="HR: {{ $app->interview_contact }}">
+                      <i class="fa fa-user-o me-1"></i>{{ $app->interview_contact }}
+                    </div>
                   @endif
                 </div>
               </td>
 
-              <td class="py-3">
+              {{-- Cột 3: Trạng thái & Phản hồi ứng viên --}}
+              <td class="py-3 px-2">
                 @if ($app->status == 2)
-                  <span class="badge rounded-pill" style="background: #e0f2fe; color: #0284c7; border: 1px solid #bae6fd;">
+                  <span class="badge rounded-pill" style="background: #e0f2fe; color: #0284c7; border: 1px solid #bae6fd; font-size: 11px !important;">
                     Chờ PV Vòng {{ $curRoundNum }}
                   </span>
                   @php $cResp = $app->candidate_response ?? 'pending'; @endphp
                   <div class="mt-1">
                     @if ($cResp === 'confirmed')
                       <span class="badge rounded-pill" style="background:#dcfce7; color:#15803d; font-size:10.5px !important;">
-                        <i class="fa fa-check-circle me-1"></i>Ứng viên đã xác nhận
+                        <i class="fa fa-check-circle me-1"></i>UV đã xác nhận
                       </span>
                     @elseif ($cResp === 'reschedule_requested')
                       <span class="badge rounded-pill" style="background:#fef3c7; color:#b45309; font-size:10.5px !important;"
@@ -257,8 +260,8 @@
                         <i class="fa fa-clock-o me-1"></i>Xin đổi lịch
                       </span>
                       @if (!empty($app->candidate_response_note))
-                        <div class="text-muted mt-1" style="font-size:11px; max-width:190px; line-height:1.35;">
-                          "{{ Str::limit($app->candidate_response_note, 65) }}"
+                        <div class="text-muted mt-1" style="font-size:11px; max-width:170px; line-height:1.35;">
+                          "{{ Str::limit($app->candidate_response_note, 55) }}"
                         </div>
                       @endif
                     @else
@@ -266,34 +269,34 @@
                     @endif
                   </div>
                 @elseif ($app->status == 3)
-                  <span class="badge rounded-pill" style="background: #dcfce7; color: #15803d; border: 1px solid #86efac;">
+                  <span class="badge rounded-pill" style="background: #dcfce7; color: #15803d; border: 1px solid #86efac; font-size: 11px !important;">
                     <i class="fa fa-check me-1"></i>Trúng tuyển (Qua {{ $rounds->count() ?: 1 }} vòng)
                   </span>
                   @if (!empty($app->offer_start_date) || !empty($app->offer_salary))
-                    <div class="mt-1 p-1.5 rounded-2 border" style="background: #f0fdf4; border-color: #bbf7d0 !important; font-size: 11px; line-height: 1.45;">
+                    <div class="mt-1 p-1.5 rounded-2 border" style="background: #f0fdf4; border-color: #bbf7d0 !important; font-size: 11px; line-height: 1.4;">
                       @if (!empty($app->offer_start_date))
                         <div class="text-dark"><strong>Đi làm:</strong> {{ \Carbon\Carbon::parse($app->offer_start_date)->format('H:i d/m/Y') }}</div>
                       @endif
                       @if (!empty($app->offer_salary))
-                        <div class="text-success fw-semibold">Lương: {{ Str::limit($app->offer_salary, 32) }}</div>
+                        <div class="text-success fw-semibold">{{ Str::limit($app->offer_salary, 28) }}</div>
                       @endif
                     </div>
                   @endif
                   <div class="mt-1">
                     @if ($app->offer_response === 'accepted')
                       <span class="badge rounded-pill" style="background:#dcfce7; color:#15803d; font-size:10.5px !important;">
-                        <i class="fa fa-thumbs-up me-1"></i>UV đã xác nhận đi làm
+                        <i class="fa fa-thumbs-up me-1"></i>UV đồng ý nhận việc
                       </span>
                     @elseif ($app->offer_response === 'declined')
                       <span class="badge rounded-pill" style="background:#fef3c7; color:#b45309; font-size:10.5px !important;" title="{{ $app->offer_response_note }}">
                         <i class="fa fa-times-circle me-1"></i>UV từ chối Offer
                       </span>
                     @elseif (!empty($app->offer_start_date) || !empty($app->offer_salary))
-                      <span class="text-muted" style="font-size:11px;">Chờ UV xác nhận nhận việc</span>
+                      <span class="text-muted" style="font-size:11px;">Chờ UV xác nhận</span>
                     @endif
                   </div>
                 @elseif ($app->status == 4)
-                  <span class="badge rounded-pill" style="background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca;">
+                  <span class="badge rounded-pill" style="background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca; font-size: 11px !important;">
                     Chưa phù hợp (Vòng {{ $curRoundNum }})
                   </span>
                 @endif
@@ -316,40 +319,43 @@
                 @endif
               </td>
 
-              <td class="py-3 text-end text-nowrap">
-                <div class="d-inline-flex flex-wrap justify-content-end align-items-center gap-1">
-                  @if ($app->status == 2)
-                    {{-- Nút Đỗ vòng này & Hẹn vòng tiếp theo (Vòng 1 -> Vòng 2 -> Vòng 3) --}}
-                    <button type="button" class="btn btn-sm text-white" style="background: #0284c7;"
+              {{-- Cột 4: Thao tác xếp lưới 2x2 cân đối, không lộn xộn --}}
+              <td class="py-3 px-2 text-end">
+                @if ($app->status == 2)
+                  <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; max-width: 215px; margin-left: auto;">
+                    <button type="button" class="btn btn-sm text-white fw-semibold px-2 py-1 text-nowrap" style="background: #0284c7; font-size: 11.5px;"
                       data-bs-toggle="modal" data-bs-target="#ivNextRoundModal{{ $app->id }}"
                       title="Chốt ĐỖ Vòng {{ $curRoundNum }} & gửi Gmail mời phỏng vấn Vòng {{ $app->next_round_number }}">
-                      <i class="fa fa-arrow-circle-right"></i> <span>Đỗ V{{ $curRoundNum }} &rarr; V{{ $app->next_round_number }}</span>
+                      <i class="fa fa-arrow-circle-right"></i> Đỗ V{{ $curRoundNum }}&rarr;V{{ $app->next_round_number }}
                     </button>
 
-                    {{-- Chốt Trúng tuyển chính thức & Gửi Thư mời nhận việc (Offer Letter) --}}
-                    <button type="button" class="btn btn-sm text-white" style="background: #00b14f;"
+                    <button type="button" class="btn btn-sm text-white fw-semibold px-2 py-1 text-nowrap" style="background: #00b14f; font-size: 11.5px;"
                       data-bs-toggle="modal" data-bs-target="#ivHireOfferModal{{ $app->id }}"
                       title="Chốt Trúng tuyển, nhập ngày đi làm & lương chính thức (gửi Gmail Offer)">
-                      <i class="fa fa-trophy"></i> <span>Trúng tuyển</span>
+                      <i class="fa fa-trophy"></i> Trúng tuyển
                     </button>
 
-                    {{-- Chốt Không đạt nhanh --}}
-                    <form action="{{ route('process.application', ['id' => $app->id]) }}" method="POST" class="d-inline m-0"
+                    <button type="button" class="btn btn-sm btn-light border fw-medium px-2 py-1 text-nowrap" style="font-size: 11.5px;"
+                      data-bs-toggle="modal" data-bs-target="#ivEditModal{{ $app->id }}" title="Đổi lịch hẹn hoặc cập nhật kết quả">
+                      <i class="fa fa-sliders"></i> Đổi lịch
+                    </button>
+
+                    <form action="{{ route('process.application', ['id' => $app->id]) }}" method="POST" class="m-0 d-grid"
                       onsubmit="return confirm('Đánh dấu ứng viên Chưa phù hợp sau Vòng {{ $curRoundNum }} và gửi Gmail cảm ơn?');">
                       @csrf
                       <input type="hidden" name="id" value="{{ $app->id }}">
                       <input type="hidden" name="approval_status" value="4">
-                      <button type="submit" class="btn btn-sm btn-light border text-danger" title="Không đạt & gửi Gmail cảm ơn">
-                        <i class="fa fa-times"></i>
+                      <button type="submit" class="btn btn-sm btn-light border text-danger fw-medium px-2 py-1 text-nowrap" style="font-size: 11.5px;" title="Không đạt & gửi Gmail cảm ơn">
+                        <i class="fa fa-times"></i> Không đạt
                       </button>
                     </form>
-                  @endif
-
-                  <button type="button" class="btn btn-sm btn-light border"
-                    data-bs-toggle="modal" data-bs-target="#ivEditModal{{ $app->id }}" title="Đổi lịch hẹn hoặc cập nhật kết quả">
-                    <i class="fa fa-sliders"></i> <span>{{ $app->status == 2 ? 'Đổi lịch' : 'Chi tiết' }}</span>
+                  </div>
+                @else
+                  <button type="button" class="btn btn-sm btn-light border fw-medium px-3 py-1 text-nowrap" style="font-size: 12px;"
+                    data-bs-toggle="modal" data-bs-target="#ivEditModal{{ $app->id }}" title="Xem chi tiết hoặc cập nhật kết quả">
+                    <i class="fa fa-sliders me-1"></i>Chi tiết
                   </button>
-                </div>
+                @endif
               </td>
             </tr>
           @endforeach
