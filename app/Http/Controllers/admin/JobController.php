@@ -76,6 +76,7 @@ class JobController extends Controller
         'qualifications' => 'required',
         'benefits' => 'required',
         'salary' => 'nullable|string|max:255',
+        'expiration_date' => 'nullable|date',
       ],
       [
         'title.required' => 'Tiêu đề công việc là bắt buộc.',
@@ -90,6 +91,7 @@ class JobController extends Controller
         'responsibility.required' => 'Trách nhiệm công việc là bắt buộc.',
         'qualifications.required' => 'Kỹ năng & chuyên môn là bắt buộc.',
         'benefits.required' => ' Phúc lợi là bắt buộc.',
+        'expiration_date.date' => 'Hạn nộp hồ sơ không đúng định dạng ngày.',
       ]
     );
     if ($validator->passes()) {
@@ -127,7 +129,7 @@ class JobController extends Controller
       $job->district = $request->district_name ? $request->district_name : $job->district;
       $job->wards = $request->ward_name ? $request->ward_name : $job->wards;
       $job->location_detail = $request->location_detail;
-      $job->company_website = $request->company_website;
+      $job->expiration_date = !empty($request->expiration_date) ? $request->expiration_date : null;
       $job->save();
 
       // Khi Admin vừa duyệt tin (status chuyển sang 1), thông báo cho tất cả ứng viên đang theo dõi công ty này

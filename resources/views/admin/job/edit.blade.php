@@ -159,7 +159,7 @@
               </div>
             </div>
             <div class="row g-2">
-              <div class="mb-3 col-md-3">
+              <div class="mb-3 col-md-4">
                 <label class="form-label">Trạng thái</label>
                 <select class="form-select" name="status">
                   <option value="0" {{ $job->status == env('STATUS_PENDING') ? 'selected' : '' }}>Chờ duyệt
@@ -169,7 +169,7 @@
                   <option value="2" {{ $job->status == env('STATUS_LOCKED') ? 'selected' : '' }}>Đã khóa</option>
                 </select>
               </div>
-              <div class="mb-3 col-md-3">
+              <div class="mb-3 col-md-4">
                 <label class="form-label">Loại hình làm việc</label>
                 <select class="form-select @error('job_type')
                     is-invalid
@@ -185,17 +185,34 @@
                   <span class="invalid-feedback">{{ $errors->first('job_type') }}</span>
                 @endif
               </div>
-              <div class="mb-3 col-md-3">
+              <div class="mb-3 col-md-4">
                 <label class="form-label">Nổi bật</label>
                 <select class="form-select" name="isFeatured" id="isFeatured">
                   <option {{ $job->isFeatured == 1 ? 'selected' : '' }} value="1">Nổi bật</option>
                   <option {{ $job->isFeatured == 0 ? 'selected' : '' }} value="0">Không nổi bật</option>
                 </select>
               </div>
-              <div class="mb-3 col-md-3">
+            </div>
+            <div class="row g-2">
+              <div class="mb-3 col-md-4">
+                <label class="form-label">Ngày đăng tin</label>
+                <input type="text" class="form-control bg-light" readonly
+                  value="{{ $job->created_at ? \Carbon\Carbon::parse($job->created_at)->format('d/m/Y H:i') : '—' }}">
+              </div>
+              <div class="mb-3 col-md-4">
+                <label for="expiration_date" class="form-label">Hạn nộp hồ sơ (Kết thúc tin)</label>
+                <input type="date"
+                  class="form-control @error('expiration_date') is-invalid @enderror"
+                  id="expiration_date" name="expiration_date"
+                  value="{{ old('expiration_date', $job->expiration_date ? \Carbon\Carbon::parse($job->expiration_date)->format('Y-m-d') : '') }}">
+                @if ($errors->has('expiration_date'))
+                  <span class="invalid-feedback">{{ $errors->first('expiration_date') }}</span>
+                @endif
+              </div>
+              <div class="mb-3 col-md-4">
                 <label for="company_website" class="form-label">Website</label>
                 <input type="text" class="form-control" id="company_website" name="company_website"
-                  value="{{ $job->company_website }}">
+                  value="{{ old('company_website', $job->company_website) }}">
               </div>
             </div>
             <div class="mb-3">

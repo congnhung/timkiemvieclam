@@ -128,7 +128,20 @@
                       </form>
                     </td>
                     <td>{{ $item->career->name ?? 'Chưa phân loại' }}</td>
-                    <td>{{ \Carbon\Carbon::parse($item->created_at)->format('d/m/Y') }}</td>
+                    <td class="text-nowrap">
+                      <div>{{ \Carbon\Carbon::parse($item->created_at)->format('d/m/Y') }}</div>
+                      @if (!empty($item->expiration_date))
+                        @php
+                          $expDate = \Carbon\Carbon::parse($item->expiration_date);
+                          $isExpired = $expDate->endOfDay()->isPast();
+                        @endphp
+                        <div class="small {{ $isExpired ? 'text-danger fw-semibold' : 'text-muted' }}" style="font-size: 11.5px;">
+                          Hạn: {{ $expDate->format('d/m/Y') }}
+                        </div>
+                      @else
+                        <div class="small text-muted" style="font-size: 11.5px;">Chưa đặt hạn</div>
+                      @endif
+                    </td>
                     <td class="text-muted text-center">
                       <a href="{{ route('admin.edit.job', $item->id) }}" class="link-reset fs-20 p-1 text-primary" title="Xem chi tiết và duyệt tin">
                         {!! file_get_contents(public_path('admin/icon/pencil.svg')) !!}
