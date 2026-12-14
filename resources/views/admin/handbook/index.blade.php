@@ -211,59 +211,58 @@
 
     <!-- Bảng dữ liệu -->
     <div class="table-responsive">
-      <table class="table table-hover align-middle mb-0" style="font-size: 13px;">
+      <table class="table table-hover align-middle mb-0" style="font-size: 13px; width: 100%;">
         <thead class="table-light">
           <tr>
-            <th style="width: 40px;" class="text-center">#</th>
-            <th style="width: 82px;">Ảnh</th>
-            <th>Tiêu đề & Liên kết bài viết</th>
-            <th style="width: 1%;">Chuyên mục</th>
-            <th style="width: 1%;">Thời lượng</th>
-            <th style="width: 1%;" class="text-center">Trạng thái</th>
-            <th style="width: 1%;" class="text-center">Thao tác</th>
+            <th style="width: 36px;" class="text-center px-2">#</th>
+            <th style="width: 64px;" class="px-2">Ảnh</th>
+            <th class="px-2">Tiêu đề & Liên kết bài viết</th>
+            <th style="width: 150px;" class="px-2">Chuyên mục</th>
+            <th style="width: 105px;" class="text-center px-2">Trạng thái</th>
+            <th style="width: 115px;" class="text-center px-2">Thao tác</th>
           </tr>
         </thead>
         <tbody>
           @forelse ($articles as $idx => $item)
             <tr>
-              <td class="text-center text-muted fw-medium">{{ $idx + 1 }}</td>
-              <td>
+              <td class="text-center text-muted fw-medium px-2">{{ $idx + 1 }}</td>
+              <td class="px-2">
                 @if (!empty($item['image']))
                   <img src="{{ $item['image'] }}" alt="{{ $item['title'] }}" class="hb-thumb-img"
+                    style="width: 56px; height: 42px;"
                     onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
-                  <div class="hb-thumb-box" style="display: none; background: {{ $item['category_color'] ?? '#00b14f' }};">
+                  <div class="hb-thumb-box" style="display: none; width: 56px; height: 42px; background: {{ $item['category_color'] ?? '#00b14f' }};">
                     <i class="ti ti-book"></i>
                   </div>
                 @else
-                  <div class="hb-thumb-box" style="background: {{ $item['gradient'] ?? 'linear-gradient(135deg, #10b981 0%, #059669 100%)' }};">
+                  <div class="hb-thumb-box" style="width: 56px; height: 42px; background: {{ $item['gradient'] ?? 'linear-gradient(135deg, #10b981 0%, #059669 100%)' }};">
                     <i class="ti ti-book"></i>
                   </div>
                 @endif
               </td>
-              <td>
+              <td class="px-2">
                 <a href="{{ route('admin.handbook.edit', $item['slug']) }}" class="hb-title-link mb-1" title="{{ $item['title'] }}">
                   {{ $item['title'] }}
                 </a>
-                <div class="text-muted fs-12 text-truncate mb-1" style="max-width: 310px;">
+                <div class="text-muted fs-12 text-truncate mb-1" style="max-width: 280px;">
                   {{ $item['excerpt'] ?: $item['summary'] }}
                 </div>
                 <div class="d-flex flex-wrap align-items-center gap-2 fs-11 text-muted">
                   <span><i class="ti ti-calendar me-1"></i>{{ $item['published_at'] }}</span>
+                  <span>&bull;</span>
+                  <span><i class="ti ti-clock me-1"></i>{{ $item['read_time'] }}</span>
                   <span>&bull;</span>
                   <a href="{{ route('career.handbook.detail', $item['slug']) }}" target="_blank" class="text-success text-decoration-none fw-medium">
                     <i class="ti ti-external-link me-0.5"></i>Xem bài viết
                   </a>
                 </div>
               </td>
-              <td class="text-nowrap">
-                <span class="badge bg-light text-dark border px-2 py-1 fw-medium">
+              <td class="px-2">
+                <span class="badge bg-light text-dark border px-2 py-1 fw-medium text-wrap text-start" style="line-height: 1.35;">
                   {{ $item['category_name'] }}
                 </span>
               </td>
-              <td class="text-secondary fw-medium text-nowrap fs-12">
-                <i class="ti ti-clock me-1 text-muted"></i>{{ $item['read_time'] }}
-              </td>
-              <td class="text-center text-nowrap">
+              <td class="text-center text-nowrap px-2">
                 @if ((int) ($item['status'] ?? 1) === 1)
                   <span class="hb-badge-active">
                     <i class="ti ti-point-filled"></i> Xuất bản
@@ -274,7 +273,7 @@
                   </span>
                 @endif
               </td>
-              <td class="text-center">
+              <td class="text-center text-nowrap px-2">
                 <div class="btn-group btn-group-sm">
                   <a href="{{ route('career.handbook.detail', $item['slug']) }}" target="_blank"
                     class="btn btn-outline-success" title="Xem bài viết công khai">
@@ -298,7 +297,7 @@
             </tr>
           @empty
             <tr>
-              <td colspan="7" class="text-center py-5 text-muted">
+              <td colspan="6" class="text-center py-5 text-muted">
                 <i class="ti ti-notebook-off fs-36 d-block mb-2 text-secondary"></i>
                 <div class="fw-semibold text-dark mb-1">Không tìm thấy bài viết cẩm nang nào</div>
                 <div class="fs-12 mb-3">Thử thay đổi bộ lọc tìm kiếm hoặc thêm bài viết mới cho hệ thống.</div>
