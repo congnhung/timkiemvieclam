@@ -24,8 +24,8 @@ class GeminiService
         $this->baseUrl = "https://generativelanguage.googleapis.com/v1beta/models/{$this->model}:generateContent";
 
         $this->openRouterKey = trim((string) (config('services.openrouter.api_key') ?: env('OPENROUTER_API_KEY', '')));
-        $this->openRouterModel = (string) (config('services.openrouter.model') ?: env('OPENROUTER_MODEL', 'google/gemini-3-flash-preview'));
-        $this->openRouterFallback = (string) (config('services.openrouter.fallback_model') ?: env('OPENROUTER_FALLBACK_MODEL', 'google/gemini-3.8-flash'));
+        $this->openRouterModel = (string) (config('services.openrouter.model') ?: env('OPENROUTER_MODEL', 'anthropic/claude-haiku-5.5'));
+        $this->openRouterFallback = (string) (config('services.openrouter.fallback_model') ?: env('OPENROUTER_FALLBACK_MODEL', 'google/gemini-3-flash-preview'));
     }
 
     /**
@@ -60,17 +60,17 @@ class GeminiService
         $messages[] = ['role' => 'user', 'content' => $prompt];
 
         $modelsToTry = array_values(array_unique(array_filter([
-            'google/gemini-3-flash-preview',
+            'anthropic/claude-haiku-5.5',
             $this->openRouterModel,
             $this->openRouterFallback,
+            'google/gemini-3-flash-preview',
             'google/gemini-3.8-flash',
-            'google/gemini-4-hydrogen',
         ])));
 
         foreach ($modelsToTry as $idx => $modelName) {
             try {
-                // google/gemini-3-flash-preview hỗ trợ tắt reasoning để đạt ~3s; các bản 3.8/4 bắt buộc reasoning minimal
-                $reasoningEffort = str_contains($modelName, 'gemini-3-flash') ? 'none' : 'minimal';
+                // Tắt/giảm reasoning để đạt phản hồi nhanh ~2-3s
+                $reasoningEffort = (str_contains($modelName, 'gemini-3-flash') || str_contains($modelName, 'claude-haiku')) ? 'none' : 'minimal';
                 $payload = [
                     'model' => $modelName,
                     'messages' => $messages,
@@ -79,7 +79,7 @@ class GeminiService
                     'reasoning' => ['effort' => $reasoningEffort],
                     'provider' => ['sort' => 'latency'],
                 ];
-                if ($jsonMode) {
+                if ($jsonMode && !str_contains($modelName, 'anthropic/')) {
                     $payload['response_format'] = ['type' => 'json_object'];
                 }
 
@@ -288,7 +288,7 @@ class GeminiService
             . "4. Trình bày gọn gàng, súc tích đúng trọng tâm (khoảng 100–180 từ, gạch đầu dòng ngắn gọn để đọc nhanh trong khung chat nhỏ, không dùng placeholder trống).{$fallbackNote}\n\n"
             . "Dữ liệu việc làm đang mở trên hệ thống (chỉ dùng khi người dùng cần tìm/xem việc làm):\n" . $jobsContext;
 
-        return $this->generateText($message, $history, $systemPrompt, 14.0, false, 650);
+        return $this->generateText($message, $history, $systemPrompt, 14.0, false, 950);
     }
 
     /**
