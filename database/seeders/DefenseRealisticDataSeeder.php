@@ -1062,22 +1062,55 @@ class DefenseRealisticDataSeeder extends Seeder
 
             // Seed real Interview records for status 2 (Mời phỏng vấn) & status 3 (Trúng tuyển)
             if ($status === 2) {
-                Interview::updateOrCreate(
-                    ['job_application_id' => $app->id, 'round_number' => 1],
-                    [
-                        'round_name' => ($i % 3 === 0) ? 'Vòng 2: Phỏng vấn Chuyên môn Kỹ thuật' : 'Vòng 1: Phỏng vấn Nhân sự & Kỹ thuật',
-                        'result' => 'pending',
-                        'interview_date' => $now->copy()->addDays(2 + ($i % 7))->setTime(9 + ($i % 6), 30),
-                        'interview_type' => ($i % 2 === 0) ? 'online' : 'offline',
-                        'interview_location' => ($i % 2 === 0)
-                            ? 'https://meet.google.com/vnt-demo-' . sprintf('%03d', $i)
-                            : 'Phòng họp Tầng 12, VNTech Tower, 68 Duy Tân, Cầu Giấy, Hà Nội',
-                        'interview_contact' => 'Ms. Lan Anh (HR) - 02473098888',
-                        'interview_notes' => 'Vui lòng chuẩn bị laptop cá nhân hoặc portfolio dự án đã thực hiện.',
-                        'candidate_response' => ($i % 3 === 0) ? 'pending' : 'confirmed',
-                        'responded_at' => ($i % 3 === 0) ? null : $now->copy()->subHours(6),
-                    ]
-                );
+                if ($i % 3 === 0) {
+                    Interview::updateOrCreate(
+                        ['job_application_id' => $app->id, 'round_number' => 1],
+                        [
+                            'round_name' => 'Vòng 1: Phỏng vấn Nhân sự & Sơ loại',
+                            'result' => 'passed',
+                            'interview_date' => $now->copy()->subDays(3)->setTime(10, 0),
+                            'interview_type' => 'online',
+                            'interview_location' => 'https://meet.google.com/vnt-v1-' . sprintf('%03d', $i),
+                            'interview_contact' => 'Ms. Lan Anh (HR) - 02473098888',
+                            'interview_notes' => 'Đạt yêu cầu vòng 1, mời tiếp vào vòng 2 chuyên môn.',
+                            'candidate_response' => 'confirmed',
+                            'responded_at' => $now->copy()->subDays(4),
+                        ]
+                    );
+                    Interview::updateOrCreate(
+                        ['job_application_id' => $app->id, 'round_number' => 2],
+                        [
+                            'round_name' => 'Vòng 2: Phỏng vấn Chuyên môn Kỹ thuật',
+                            'result' => 'pending',
+                            'interview_date' => $now->copy()->addDays(2 + ($i % 7))->setTime(9 + ($i % 6), 30),
+                            'interview_type' => ($i % 2 === 0) ? 'online' : 'offline',
+                            'interview_location' => ($i % 2 === 0)
+                                ? 'https://meet.google.com/vnt-demo-' . sprintf('%03d', $i)
+                                : 'Phòng họp Tầng 12, VNTech Tower, 68 Duy Tân, Cầu Giấy, Hà Nội',
+                            'interview_contact' => 'Mr. Hoàng Tuấn (Tech Lead) - 02473098888',
+                            'interview_notes' => 'Đánh giá kiến trúc Laravel, tối ưu truy vấn MySQL và giải bài toán thực tế.',
+                            'candidate_response' => 'pending',
+                            'responded_at' => null,
+                        ]
+                    );
+                } else {
+                    Interview::updateOrCreate(
+                        ['job_application_id' => $app->id, 'round_number' => 1],
+                        [
+                            'round_name' => 'Vòng 1: Phỏng vấn Nhân sự & Kỹ thuật',
+                            'result' => 'pending',
+                            'interview_date' => $now->copy()->addDays(2 + ($i % 7))->setTime(9 + ($i % 6), 30),
+                            'interview_type' => ($i % 2 === 0) ? 'online' : 'offline',
+                            'interview_location' => ($i % 2 === 0)
+                                ? 'https://meet.google.com/vnt-demo-' . sprintf('%03d', $i)
+                                : 'Phòng họp Tầng 12, VNTech Tower, 68 Duy Tân, Cầu Giấy, Hà Nội',
+                            'interview_contact' => 'Ms. Lan Anh (HR) - 02473098888',
+                            'interview_notes' => 'Vui lòng chuẩn bị laptop cá nhân hoặc portfolio dự án đã thực hiện.',
+                            'candidate_response' => 'confirmed',
+                            'responded_at' => $now->copy()->subHours(6),
+                        ]
+                    );
+                }
             } elseif ($status === 3) {
                 Interview::updateOrCreate(
                     ['job_application_id' => $app->id, 'round_number' => 1],

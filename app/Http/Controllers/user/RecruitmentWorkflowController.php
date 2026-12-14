@@ -463,6 +463,7 @@ class RecruitmentWorkflowController extends Controller
             ->count();
 
         $tab = $request->input('tab', 'waiting');
+        $selectedRound = $request->input('round', '');
         // Chỉ JOIN với vòng phỏng vấn mới nhất (MAX round_number) để tránh nhân bản dòng khi ứng viên phỏng vấn nhiều vòng
         $latestRoundsSub = DB::table('interviews')
             ->select('job_application_id', DB::raw('MAX(round_number) as max_round'))
@@ -510,8 +511,22 @@ class RecruitmentWorkflowController extends Controller
             });
         }
 
-        // Ưu tiên sắp xếp theo ngày phỏng vấn gần nhất, sau đó ngày cập nhật mới nhất
+        // Đếm số hồ sơ theo từng vòng (Vòng 1, Vòng 2, Vòng 3+) trên bộ lọc hiện tại
+        $round1Count = (clone $query)->whereRaw('COALESCE(interviews.round_number, 1) = 1')->count();
+        $round2Count = (clone $query)->whereRaw('COALESCE(interviews.round_number, 1) = 2')->count();
+        $round3PlusCount = (clone $query)->whereRaw('COALESCE(interviews.round_number, 1) >= 3')->count();
+
+        if ($selectedRound === '1') {
+            $query->whereRaw('COALESCE(interviews.round_number, 1) = 1');
+        } elseif ($selectedRound === '2') {
+            $query->whereRaw('COALESCE(interviews.round_number, 1) = 2');
+        } elseif ($selectedRound === '3') {
+            $query->whereRaw('COALESCE(interviews.round_number, 1) >= 3');
+        }
+
+        // Sắp xếp rõ ràng theo Vòng phỏng vấn (Vòng 1 -> Vòng 2 -> Vòng 3+), sau đó theo giờ phỏng vấn gần nhất
         $interviews = $query
+            ->orderByRaw('COALESCE(interviews.round_number, 1) ASC')
             ->orderByRaw('interviews.interview_date IS NULL, interviews.interview_date ASC')
             ->orderBy('job_applications.updated_at', 'DESC')
             ->paginate(12)
@@ -521,6 +536,10 @@ class RecruitmentWorkflowController extends Controller
             'interviews',
             'employerJobs',
             'tab',
+            'selectedRound',
+            'round1Count',
+            'round2Count',
+            'round3PlusCount',
             'waitingInterviewCount',
             'todayInterviewCount',
             'passedCount',

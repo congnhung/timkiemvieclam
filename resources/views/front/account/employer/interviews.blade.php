@@ -93,8 +93,11 @@
   </div>
 
   {{-- Filter Bar --}}
-  <form action="{{ route('employer.interviews') }}" method="GET" class="row g-2 mb-3 p-3 rounded-3 border" style="background: #f8fafc;">
+  <form action="{{ route('employer.interviews') }}" method="GET" class="row g-2 mb-2.5 p-3 rounded-3 border" style="background: #f8fafc;">
     <input type="hidden" name="tab" value="{{ $curTab }}">
+    @if (!empty($selectedRound))
+      <input type="hidden" name="round" value="{{ $selectedRound }}">
+    @endif
     <div class="col-md-4">
       <select name="job_id" class="form-select" onchange="this.form.submit()">
         <option value="">-- Tất cả vị trí tuyển dụng --</option>
@@ -122,6 +125,34 @@
       </button>
     </div>
   </form>
+
+  {{-- Thanh lọc tách riêng Vòng 1 / Vòng 2 / Vòng 3+ --}}
+  @php $curRound = (string) ($selectedRound ?? ''); @endphp
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    <span class="text-muted fw-semibold" style="font-size: 12px;"><i class="fa fa-layers me-1"></i>Lọc theo vòng:</span>
+    <a href="{{ route('employer.interviews', array_merge(request()->except('round', 'page'))) }}"
+      class="btn btn-sm rounded-pill px-3 py-1 {{ $curRound === '' ? 'text-white fw-semibold' : 'btn-light border text-dark' }}"
+      style="{{ $curRound === '' ? 'background: #0f172a;' : '' }} font-size: 12px;">
+      Tất cả vòng <span class="ms-1 opacity-75">({{ ($round1Count ?? 0) + ($round2Count ?? 0) + ($round3PlusCount ?? 0) }})</span>
+    </a>
+    <a href="{{ route('employer.interviews', array_merge(request()->except('page'), ['round' => '1'])) }}"
+      class="btn btn-sm rounded-pill px-3 py-1 {{ $curRound === '1' ? 'text-white fw-semibold' : 'btn-light border' }}"
+      style="{{ $curRound === '1' ? 'background: #0284c7; border-color: #0284c7;' : 'color: #0369a1; background: #f0f9ff; border-color: #bae6fd;' }} font-size: 12px;">
+      Vòng 1 <span class="ms-1 fw-bold">{{ $round1Count ?? 0 }}</span>
+    </a>
+    <a href="{{ route('employer.interviews', array_merge(request()->except('page'), ['round' => '2'])) }}"
+      class="btn btn-sm rounded-pill px-3 py-1 {{ $curRound === '2' ? 'text-white fw-semibold' : 'btn-light border' }}"
+      style="{{ $curRound === '2' ? 'background: #7c3aed; border-color: #7c3aed;' : 'color: #6d28d9; background: #f5f3ff; border-color: #ddd6fe;' }} font-size: 12px;">
+      Vòng 2 <span class="ms-1 fw-bold">{{ $round2Count ?? 0 }}</span>
+    </a>
+    @if (($round3PlusCount ?? 0) > 0 || $curRound === '3')
+      <a href="{{ route('employer.interviews', array_merge(request()->except('page'), ['round' => '3'])) }}"
+        class="btn btn-sm rounded-pill px-3 py-1 {{ $curRound === '3' ? 'text-white fw-semibold' : 'btn-light border' }}"
+        style="{{ $curRound === '3' ? 'background: #d97706; border-color: #d97706;' : 'color: #b45309; background: #fffbeb; border-color: #fde68a;' }} font-size: 12px;">
+        Vòng 3+ <span class="ms-1 fw-bold">{{ $round3PlusCount ?? 0 }}</span>
+      </a>
+    @endif
+  </div>
 
   {{-- Interviews List --}}
   @if ($interviews->isNotEmpty())
@@ -188,10 +219,17 @@
                 </div>
               </td>
 
-              {{-- Cột 2: Vòng PV + Thời gian + Địa điểm + Liên hệ HR --}}
+              {{-- Cột 2: Vòng PV (màu riêng Vòng 1 / Vòng 2 / Vòng 3+) + Thời gian + Địa điểm + Liên hệ HR --}}
               <td class="py-3 px-2">
+                @php
+                  $roundStyle = $curRoundNum >= 3
+                    ? 'background: #fef3c7; color: #b45309; border: 1px solid #fde68a;'
+                    : ($curRoundNum === 2
+                      ? 'background: #ede9fe; color: #6d28d9; border: 1px solid #ddd6fe;'
+                      : 'background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd;');
+                @endphp
                 <div class="mb-1 d-flex flex-wrap align-items-center gap-1">
-                  <span class="badge rounded-pill text-truncate d-inline-block" style="background: #ede9fe; color: #6d28d9; border: 1px solid #ddd6fe; font-size: 10.5px !important; max-width: 100%;" title="{{ $curRoundName }}">
+                  <span class="badge rounded-pill text-truncate d-inline-block" style="{{ $roundStyle }} font-size: 10.5px !important; max-width: 100%;" title="{{ $curRoundName }}">
                     {{ $curRoundName }}
                   </span>
                   @if ($rounds->count() > 1)
@@ -245,7 +283,7 @@
               {{-- Cột 3: Trạng thái & Phản hồi ứng viên --}}
               <td class="py-3 px-2">
                 @if ($app->status == 2)
-                  <span class="badge rounded-pill" style="background: #e0f2fe; color: #0284c7; border: 1px solid #bae6fd; font-size: 11px !important;">
+                  <span class="badge rounded-pill" style="{{ $roundStyle }} font-size: 11px !important;">
                     Chờ PV Vòng {{ $curRoundNum }}
                   </span>
                   @php $cResp = $app->candidate_response ?? 'pending'; @endphp
