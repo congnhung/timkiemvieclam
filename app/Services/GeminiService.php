@@ -107,7 +107,7 @@ class GeminiService
     }
 
     /**
-     * Gửi yêu cầu sinh nội dung văn bản (ưu tiên Google Gemini trực tiếp để phản hồi nhanh ~1s, tự động dự phòng qua OpenRouter)
+     * Gửi yêu cầu sinh nội dung văn bản (ưu tiên OpenRouter với model Gemini mạnh nhất, tự động dự phòng qua Google Gemini trực tiếp)
      */
     public function generateText(string $prompt, array $history = [], ?string $systemInstruction = null, float $timeout = 8.0, bool $jsonMode = false): ?string
     {
@@ -115,92 +115,93 @@ class GeminiService
             return null;
         }
 
-        if (!empty($this->apiKey)) {
-            try {
-                $contents = [];
-
-                // Thêm các lượt trò chuyện trước (nếu có)
-                foreach (array_slice($history, -6) as $turn) {
-                    if (isset($turn['role']) && isset($turn['text'])) {
-                        $role = ($turn['role'] === 'user') ? 'user' : 'model';
-                        $contents[] = [
-                            'role' => $role,
-                            'parts' => [['text' => $turn['text']]]
-                        ];
-                    }
-                }
-
-                // Thêm tin nhắn hiện tại
-                $contents[] = [
-                    'role' => 'user',
-                    'parts' => [['text' => $prompt]]
-                ];
-
-                $generationConfig = [
-                    'temperature' => $jsonMode ? 0.4 : 0.7,
-                    'maxOutputTokens' => $jsonMode ? 4096 : 2048,
-                ];
-                if ($jsonMode) {
-                    $generationConfig['responseMimeType'] = 'application/json';
-                }
-
-                $payload = [
-                    'contents' => $contents,
-                    'generationConfig' => $generationConfig,
-                ];
-
-                if (!empty($systemInstruction)) {
-                    $payload['system_instruction'] = [
-                        'parts' => [['text' => $systemInstruction]]
-                    ];
-                }
-
-                $modelsToTry = array_values(array_unique(array_filter([
-                    $this->model,
-                    $this->fallbackModel,
-                    'gemini-flash-lite-latest',
-                    'gemini-3.5-flash-lite',
-                    'gemini-3.8-flash',
-                ])));
-
-                foreach ($modelsToTry as $idx => $modelName) {
-                    try {
-                        $url = "https://generativelanguage.googleapis.com/v1beta/models/{$modelName}:generateContent";
-                        $callTimeout = ($idx === 0) ? min(15.0, max(8.0, $timeout)) : 10.0;
-                        $response = Http::timeout($callTimeout)
-                            ->withHeaders(['x-goog-api-key' => $this->apiKey])
-                            ->post($url, $payload);
-
-                        if ($response->successful()) {
-                            $data = $response->json();
-                            $parts = $data['candidates'][0]['content']['parts'] ?? [];
-                            $textParts = [];
-                            foreach ($parts as $part) {
-                                if (isset($part['text']) && empty($part['thought'])) {
-                                    $textParts[] = $part['text'];
-                                }
-                            }
-                            if (!empty($textParts)) {
-                                return implode("\n", $textParts);
-                            }
-                        } else {
-                            Log::warning("Gemini API Error ({$modelName}): " . $response->status());
-                        }
-                    } catch (\Exception $innerEx) {
-                        Log::warning("Gemini Exception ({$modelName}): " . $innerEx->getMessage());
-                    }
-                }
-            } catch (\Exception $e) {
-                Log::error('Gemini Service Exception: ' . $e->getMessage());
-            }
-        }
-
-        // Dự phòng tự động qua OpenRouter khi Gemini trực tiếp bận hoặc vượt quota
         if (!empty($this->openRouterKey)) {
             $openRouterResult = $this->generateViaOpenRouter($prompt, $history, $systemInstruction, $timeout, $jsonMode);
             if ($openRouterResult !== null) {
                 return $openRouterResult;
             }
+        }
+
+        if (empty($this->apiKey)) {
+            return null;
+        }
+
+        try {
+            $contents = [];
+
+            // Thêm các lượt trò chuyện trước (nếu có)
+            foreach (array_slice($history, -6) as $turn) {
+                if (isset($turn['role']) && isset($turn['text'])) {
+                    $role = ($turn['role'] === 'user') ? 'user' : 'model';
+                    $contents[] = [
+                        'role' => $role,
+                        'parts' => [['text' => $turn['text']]]
+                    ];
+                }
+            }
+
+            // Thêm tin nhắn hiện tại
+            $contents[] = [
+                'role' => 'user',
+                'parts' => [['text' => $prompt]]
+            ];
+
+            $generationConfig = [
+                'temperature' => $jsonMode ? 0.4 : 0.7,
+                'maxOutputTokens' => $jsonMode ? 4096 : 2048,
+            ];
+            if ($jsonMode) {
+                $generationConfig['responseMimeType'] = 'application/json';
+            }
+
+            $payload = [
+                'contents' => $contents,
+                'generationConfig' => $generationConfig,
+            ];
+
+            if (!empty($systemInstruction)) {
+                $payload['system_instruction'] = [
+                    'parts' => [['text' => $systemInstruction]]
+                ];
+            }
+
+            $modelsToTry = array_values(array_unique(array_filter([
+                'gemini-3-flash-preview',
+                $this->model,
+                $this->fallbackModel,
+                'gemini-flash-lite-latest',
+                'gemini-3.5-flash-lite',
+            ])));
+
+            foreach ($modelsToTry as $idx => $modelName) {
+                try {
+                    $url = "https://generativelanguage.googleapis.com/v1beta/models/{$modelName}:generateContent";
+                    $callTimeout = ($idx === 0) ? min(15.0, max(8.0, $timeout)) : 10.0;
+                    $response = Http::timeout($callTimeout)
+                        ->withHeaders(['x-goog-api-key' => $this->apiKey])
+                        ->post($url, $payload);
+
+                    if ($response->successful()) {
+                        $data = $response->json();
+                        $parts = $data['candidates'][0]['content']['parts'] ?? [];
+                        $textParts = [];
+                        foreach ($parts as $part) {
+                            if (isset($part['text']) && empty($part['thought'])) {
+                                $textParts[] = $part['text'];
+                            }
+                        }
+                        if (!empty($textParts)) {
+                            return implode("\n", $textParts);
+                        }
+                    } else {
+                        Log::warning("Gemini API Error ({$modelName}): " . $response->status());
+                    }
+                } catch (\Exception $innerEx) {
+                    Log::warning("Gemini Exception ({$modelName}): " . $innerEx->getMessage());
+                }
+            }
+        } catch (\Exception $e) {
+            Log::error('Gemini Service Exception: ' . $e->getMessage());
         }
 
         return null;
