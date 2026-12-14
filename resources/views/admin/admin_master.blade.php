@@ -86,6 +86,14 @@
       html:not([data-admin-theme="dark"]) .badge {
         font-weight: 600 !important;
       }
+      html:not([data-admin-theme="dark"]) .sidenav-menu .side-nav-link {
+        color: #0f172a !important;
+        font-weight: 600 !important;
+      }
+      html:not([data-admin-theme="dark"]) .sidenav-menu .side-nav-title {
+        color: #475569 !important;
+        font-weight: 700 !important;
+      }
     </style>
 
     @if (request()->routeIs('admin.edit.*', 'admin.handbook.*', 'admin.mbtiQuestions.*'))

@@ -360,10 +360,10 @@
 
     .tw-emp-nav-section {
       font-size: 11px !important;
-      font-weight: 600 !important;
+      font-weight: 700 !important;
       text-transform: uppercase;
       letter-spacing: 0.6px;
-      color: #94a3b8;
+      color: #475569;
       padding: 12px 10px 5px;
     }
     .tw-emp-nav-list {
@@ -380,9 +380,9 @@
       gap: 10px;
       padding: 8.5px 11px;
       border-radius: 9px;
-      color: #475569 !important;
+      color: #0f172a !important;
       font-size: 13.5px !important;
-      font-weight: 500 !important;
+      font-weight: 600 !important;
       text-decoration: none !important;
       white-space: nowrap;
       transition: all 0.15s ease;
@@ -396,12 +396,12 @@
       width: 18px;
       text-align: center;
       font-size: 15px !important;
-      color: #64748b;
+      color: #334155;
       flex-shrink: 0;
     }
     .tw-emp-nav-link:hover {
       background: #f1f5f9;
-      color: #0f172a !important;
+      color: #000000 !important;
     }
     .tw-emp-nav-link:hover i.tw-nav-ic {
       color: #059669;
@@ -409,7 +409,7 @@
     .tw-emp-nav-link.active {
       background: #ecfdf5;
       color: #047857 !important;
-      font-weight: 600 !important;
+      font-weight: 700 !important;
       box-shadow: inset 3.5px 0 0 #00b14f;
     }
     .tw-emp-nav-link.active i.tw-nav-ic {
@@ -418,12 +418,12 @@
     .tw-emp-pill-count {
       margin-left: auto;
       font-size: 11.5px !important;
-      font-weight: 600 !important;
+      font-weight: 700 !important;
       padding: 2px 8px;
       border-radius: 999px;
       background: #f1f5f9;
-      color: #475569;
-      border: 1px solid #e2e8f0;
+      color: #0f172a;
+      border: 1px solid #cbd5e1;
     }
     .tw-emp-pill-hot {
       margin-left: auto;
