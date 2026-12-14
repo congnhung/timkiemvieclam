@@ -391,6 +391,7 @@ class AiAssistantController extends Controller
         foreach ($commonStopwords as $sw) {
             $clean = str_replace($sw, ' ', $clean);
         }
+        $clean = preg_replace('/(?<!\p{L})(?:mình|tôi|em|anh|chị|bạn|nhé|nha|ạ|ơi|những|các|đang|cần|muốn|tìm|với|cho|giúp)(?!\p{L})/iu', ' ', $clean);
         $clean = trim(preg_replace('/[^\p{L}\p{N}\s]+/u', ' ', $clean));
         $clean = trim(preg_replace('/\s+/', ' ', $clean));
 
