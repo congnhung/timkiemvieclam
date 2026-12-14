@@ -125,14 +125,14 @@
 
   {{-- Interviews List --}}
   @if ($interviews->isNotEmpty())
-    <div class="table-responsive">
-      <table class="table align-middle table-hover mb-0" style="font-size: 13px; width: 100%;">
+    <div class="table-responsive" style="overflow-x: visible;">
+      <table class="table align-middle table-hover mb-0" style="font-size: 12.5px; width: 100%; table-layout: fixed;">
         <thead class="table-light">
           <tr>
-            <th class="py-2.5 px-2" style="width: 28%;">Ứng viên & Vị trí</th>
-            <th class="py-2.5 px-2" style="width: 29%;">Lịch & Địa điểm phỏng vấn</th>
-            <th class="py-2.5 px-2" style="width: 19%;">Trạng thái</th>
-            <th class="py-2.5 px-2 text-end" style="width: 24%;">Chốt kết quả & Thao tác</th>
+            <th class="py-2.5 px-2" style="width: 27%;">Ứng viên & Vị trí</th>
+            <th class="py-2.5 px-2" style="width: 28%;">Lịch & Địa điểm PV</th>
+            <th class="py-2.5 px-2" style="width: 18%;">Trạng thái</th>
+            <th class="py-2.5 px-2 text-end" style="width: 27%;">Thao tác</th>
           </tr>
         </thead>
         <tbody>
@@ -163,10 +163,10 @@
                     </span>
                   @endif
                 </div>
-                <a href="{{ route('JobDetail_employer', $app->job_id) }}" class="fw-medium text-primary text-decoration-none d-block text-truncate mb-0.5" style="max-width: 250px; font-size: 12.5px;" title="{{ strip_tags($app->job->title ?? 'Vị trí tuyển dụng') }}">
+                <a href="{{ route('JobDetail_employer', $app->job_id) }}" class="fw-medium text-primary text-decoration-none d-block text-truncate mb-0.5" style="max-width: 100%; font-size: 12px;" title="{{ strip_tags($app->job->title ?? 'Vị trí tuyển dụng') }}">
                   <i class="fa fa-briefcase me-1"></i>{{ strip_tags($app->job->title ?? 'Vị trí tuyển dụng') }}
                 </a>
-                <div class="text-muted text-truncate mb-1" style="font-size: 11.5px; max-width: 250px;" title="{{ ($app->user->mobile ?? '') . ' · ' . ($app->user->email ?? '') }}">
+                <div class="text-muted text-truncate mb-1" style="font-size: 11px; max-width: 100%;" title="{{ ($app->user->mobile ?? '') . ' · ' . ($app->user->email ?? '') }}">
                   {{ $app->user->mobile ?? 'Chưa có SĐT' }} · {{ $app->user->email ?? '' }}
                 </div>
                 <div>
@@ -191,7 +191,7 @@
               {{-- Cột 2: Vòng PV + Thời gian + Địa điểm + Liên hệ HR --}}
               <td class="py-3 px-2">
                 <div class="mb-1 d-flex flex-wrap align-items-center gap-1">
-                  <span class="badge rounded-pill text-truncate" style="background: #ede9fe; color: #6d28d9; border: 1px solid #ddd6fe; font-size: 10.5px !important; max-width: 245px;" title="{{ $curRoundName }}">
+                  <span class="badge rounded-pill text-truncate d-inline-block" style="background: #ede9fe; color: #6d28d9; border: 1px solid #ddd6fe; font-size: 10.5px !important; max-width: 100%;" title="{{ $curRoundName }}">
                     {{ $curRoundName }}
                   </span>
                   @if ($rounds->count() > 1)
@@ -230,12 +230,12 @@
                       </a>
                     @endif
                   @elseif (!empty($app->interview_location))
-                    <div class="text-muted text-truncate" style="font-size: 11.5px; max-width: 255px;" title="{{ $app->interview_location }}">
+                    <div class="text-muted text-truncate" style="font-size: 11.5px; max-width: 100%;" title="{{ $app->interview_location }}">
                       <i class="fa fa-map-marker me-1"></i>{{ $app->interview_location }}
                     </div>
                   @endif
                   @if (!empty($app->interview_contact))
-                    <div class="text-muted text-truncate mt-0.5" style="font-size: 11px; max-width: 255px;" title="HR: {{ $app->interview_contact }}">
+                    <div class="text-muted text-truncate mt-0.5" style="font-size: 11px; max-width: 100%;" title="HR: {{ $app->interview_contact }}">
                       <i class="fa fa-user-o me-1"></i>{{ $app->interview_contact }}
                     </div>
                   @endif
@@ -319,23 +319,23 @@
                 @endif
               </td>
 
-              {{-- Cột 4: Thao tác xếp lưới 2x2 cân đối, không lộn xộn --}}
+              {{-- Cột 4: Thao tác xếp lưới 2x2 cân đối, gọn trong 1 màn hình không cần kéo ngang --}}
               <td class="py-3 px-2 text-end">
                 @if ($app->status == 2)
-                  <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; max-width: 215px; margin-left: auto;">
-                    <button type="button" class="btn btn-sm text-white fw-semibold px-2 py-1 text-nowrap" style="background: #0284c7; font-size: 11.5px;"
+                  <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; width: 100%; max-width: 215px; margin-left: auto;">
+                    <button type="button" class="btn btn-sm text-white fw-semibold px-1 py-1 text-nowrap" style="background: #0284c7; font-size: 11px; overflow: hidden; text-overflow: ellipsis;"
                       data-bs-toggle="modal" data-bs-target="#ivNextRoundModal{{ $app->id }}"
                       title="Chốt ĐỖ Vòng {{ $curRoundNum }} & gửi Gmail mời phỏng vấn Vòng {{ $app->next_round_number }}">
                       <i class="fa fa-arrow-circle-right"></i> Đỗ V{{ $curRoundNum }}&rarr;V{{ $app->next_round_number }}
                     </button>
 
-                    <button type="button" class="btn btn-sm text-white fw-semibold px-2 py-1 text-nowrap" style="background: #00b14f; font-size: 11.5px;"
+                    <button type="button" class="btn btn-sm text-white fw-semibold px-1 py-1 text-nowrap" style="background: #00b14f; font-size: 11px; overflow: hidden; text-overflow: ellipsis;"
                       data-bs-toggle="modal" data-bs-target="#ivHireOfferModal{{ $app->id }}"
                       title="Chốt Trúng tuyển, nhập ngày đi làm & lương chính thức (gửi Gmail Offer)">
                       <i class="fa fa-trophy"></i> Trúng tuyển
                     </button>
 
-                    <button type="button" class="btn btn-sm btn-light border fw-medium px-2 py-1 text-nowrap" style="font-size: 11.5px;"
+                    <button type="button" class="btn btn-sm btn-light border fw-medium px-1 py-1 text-nowrap" style="font-size: 11px; overflow: hidden; text-overflow: ellipsis;"
                       data-bs-toggle="modal" data-bs-target="#ivEditModal{{ $app->id }}" title="Đổi lịch hẹn hoặc cập nhật kết quả">
                       <i class="fa fa-sliders"></i> Đổi lịch
                     </button>
@@ -345,7 +345,7 @@
                       @csrf
                       <input type="hidden" name="id" value="{{ $app->id }}">
                       <input type="hidden" name="approval_status" value="4">
-                      <button type="submit" class="btn btn-sm btn-light border text-danger fw-medium px-2 py-1 text-nowrap" style="font-size: 11.5px;" title="Không đạt & gửi Gmail cảm ơn">
+                      <button type="submit" class="btn btn-sm btn-light border text-danger fw-medium px-1 py-1 text-nowrap" style="font-size: 11px; overflow: hidden; text-overflow: ellipsis;" title="Không đạt & gửi Gmail cảm ơn">
                         <i class="fa fa-times"></i> Không đạt
                       </button>
                     </form>
