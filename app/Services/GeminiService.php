@@ -24,7 +24,7 @@ class GeminiService
         $this->baseUrl = "https://generativelanguage.googleapis.com/v1beta/models/{$this->model}:generateContent";
 
         $this->openRouterKey = trim((string) (config('services.openrouter.api_key') ?: env('OPENROUTER_API_KEY', '')));
-        $this->openRouterModel = (string) (config('services.openrouter.model') ?: env('OPENROUTER_MODEL', 'google/gemini-4-hydrogen'));
+        $this->openRouterModel = (string) (config('services.openrouter.model') ?: env('OPENROUTER_MODEL', 'google/gemini-3-flash-preview'));
         $this->openRouterFallback = (string) (config('services.openrouter.fallback_model') ?: env('OPENROUTER_FALLBACK_MODEL', 'google/gemini-3.8-flash'));
     }
 
@@ -39,7 +39,7 @@ class GeminiService
     /**
      * Gọi OpenRouter API (tương thích OpenAI Chat Completions) với các model Google Gemini trả phí/quota cao
      */
-    protected function generateViaOpenRouter(string $prompt, array $history = [], ?string $systemInstruction = null, float $timeout = 12.0, bool $jsonMode = false): ?string
+    protected function generateViaOpenRouter(string $prompt, array $history = [], ?string $systemInstruction = null, float $timeout = 12.0, bool $jsonMode = false, ?int $maxTokens = null): ?string
     {
         if (empty($this->openRouterKey)) {
             return null;
@@ -60,20 +60,24 @@ class GeminiService
         $messages[] = ['role' => 'user', 'content' => $prompt];
 
         $modelsToTry = array_values(array_unique(array_filter([
+            'google/gemini-3-flash-preview',
             $this->openRouterModel,
             $this->openRouterFallback,
-            'google/gemini-4-hydrogen',
             'google/gemini-3.8-flash',
+            'google/gemini-4-hydrogen',
         ])));
 
         foreach ($modelsToTry as $idx => $modelName) {
             try {
+                // google/gemini-3-flash-preview hỗ trợ tắt reasoning để đạt ~3s; các bản 3.8/4 bắt buộc reasoning minimal
+                $reasoningEffort = str_contains($modelName, 'gemini-3-flash') ? 'none' : 'minimal';
                 $payload = [
                     'model' => $modelName,
                     'messages' => $messages,
-                    'temperature' => $jsonMode ? 0.4 : 0.7,
-                    'max_tokens' => $jsonMode ? 4096 : 2048,
-                    'reasoning' => ['effort' => 'minimal'],
+                    'temperature' => $jsonMode ? 0.4 : 0.65,
+                    'max_tokens' => $maxTokens ?? ($jsonMode ? 3200 : 1200),
+                    'reasoning' => ['effort' => $reasoningEffort],
+                    'provider' => ['sort' => 'latency'],
                 ];
                 if ($jsonMode) {
                     $payload['response_format'] = ['type' => 'json_object'];
@@ -81,7 +85,7 @@ class GeminiService
 
                 $callTimeout = $jsonMode
                     ? (($idx === 0) ? 28.0 : 20.0)
-                    : (($idx === 0) ? min(20.0, max(12.0, $timeout)) : 12.0);
+                    : (($idx === 0) ? min(18.0, max(10.0, $timeout)) : 12.0);
                 $response = Http::timeout($callTimeout)
                     ->withHeaders([
                         'Authorization' => 'Bearer ' . $this->openRouterKey,
@@ -107,16 +111,16 @@ class GeminiService
     }
 
     /**
-     * Gửi yêu cầu sinh nội dung văn bản (ưu tiên OpenRouter với model Gemini mạnh nhất, tự động dự phòng qua Google Gemini trực tiếp)
+     * Gửi yêu cầu sinh nội dung văn bản (ưu tiên OpenRouter với model Gemini Flash nhanh ~3s, tự động dự phòng qua Google Gemini trực tiếp)
      */
-    public function generateText(string $prompt, array $history = [], ?string $systemInstruction = null, float $timeout = 8.0, bool $jsonMode = false): ?string
+    public function generateText(string $prompt, array $history = [], ?string $systemInstruction = null, float $timeout = 8.0, bool $jsonMode = false, ?int $maxTokens = null): ?string
     {
         if (!$this->isConfigured()) {
             return null;
         }
 
         if (!empty($this->openRouterKey)) {
-            $openRouterResult = $this->generateViaOpenRouter($prompt, $history, $systemInstruction, $timeout, $jsonMode);
+            $openRouterResult = $this->generateViaOpenRouter($prompt, $history, $systemInstruction, $timeout, $jsonMode, $maxTokens);
             if ($openRouterResult !== null) {
                 return $openRouterResult;
             }
@@ -281,10 +285,10 @@ class GeminiService
             . "1. TỰ PHÂN TÍCH VÀ TRẢ LỜI MỌI CÂU HỎI của người dùng một cách thông minh, thực tế, rõ ràng bằng tiếng Việt tự nhiên (từ tìm việc làm, viết/sửa CV, ôn phỏng vấn, đàm phán lương, viết JD tuyển dụng, tư vấn hướng nghiệp, kiến thức chuyên môn/kỹ thuật, tính toán, giải đáp thắc mắc chung, cho đến hướng dẫn sử dụng các công cụ trên web như Tạo CV online, Trắc nghiệm MBTI, Tính lương Gross-Net, Tính BHTN/BHXH).\n"
             . "2. KHÔNG ÉP buộc mọi câu trả lời phải nhắc đến danh sách việc làm. CHỈ dùng danh sách việc làm tham khảo bên dưới (kèm link [Xem chi tiết](/jobs/detail/{id})) KHI người dùng thực sự hỏi tìm việc, gợi ý việc làm hoặc hỏi công việc nào đang tuyển.\n"
             . "3. Nếu người dùng hỏi câu hỏi tư vấn, kiến thức, soạn nội dung, viết CV/JD hay trò chuyện bình thường: hãy tập trung trả lời thẳng trọng tâm, sâu sắc và tự nhiên như một chuyên gia AI thực thụ — tuyệt đối không nói lan man hay xin lỗi về việc không tìm thấy việc làm.\n"
-            . "4. Trình bày gọn gàng, dễ đọc trong khung chat nhỏ (dùng gạch đầu dòng ngắn khi cần, không dùng thuật ngữ khó hiểu hoặc placeholder trống).{$fallbackNote}\n\n"
+            . "4. Trình bày gọn gàng, súc tích đúng trọng tâm (khoảng 100–180 từ, gạch đầu dòng ngắn gọn để đọc nhanh trong khung chat nhỏ, không dùng placeholder trống).{$fallbackNote}\n\n"
             . "Dữ liệu việc làm đang mở trên hệ thống (chỉ dùng khi người dùng cần tìm/xem việc làm):\n" . $jobsContext;
 
-        return $this->generateText($message, $history, $systemPrompt, 14.0);
+        return $this->generateText($message, $history, $systemPrompt, 14.0, false, 650);
     }
 
     /**

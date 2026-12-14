@@ -45,7 +45,7 @@ return [
 
     'openrouter' => [
         'api_key' => env('OPENROUTER_API_KEY'),
-        'model' => env('OPENROUTER_MODEL', 'google/gemini-4-hydrogen'),
+        'model' => env('OPENROUTER_MODEL', 'google/gemini-3-flash-preview'),
         'fallback_model' => env('OPENROUTER_FALLBACK_MODEL', 'google/gemini-3.8-flash'),
     ],
 
