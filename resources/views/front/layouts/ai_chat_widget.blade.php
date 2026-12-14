@@ -264,11 +264,11 @@
         @if (Auth::check() && Auth::user()->role === 'employer')
           <button type="button" class="ai-chip" onclick="sendQuickPrompt('Cách viết mô tả công việc (JD) thu hút ứng viên chất lượng?')">Cách viết JD thu hút</button>
           <button type="button" class="ai-chip" onclick="sendQuickPrompt('Gợi ý bộ câu hỏi phỏng vấn đánh giá năng lực ứng viên')">Câu hỏi phỏng vấn ứng viên</button>
-          <button type="button" class="ai-chip" onclick="sendQuickPrompt('Mẹo sàng lọc CV nhanh và hiệu quả cho vị trí IT')">Mẹo sàng lọc CV nhanh</button>
+          <button type="button" class="ai-chip" onclick="sendQuickPrompt('Mẹo sàng lọc CV nhanh và hiệu quả')">Mẹo sàng lọc CV nhanh</button>
         @else
-          <button type="button" class="ai-chip" onclick="sendQuickPrompt('Tìm việc làm Lập trình viên PHP Laravel')">Tìm việc Laravel</button>
+          <button type="button" class="ai-chip" onclick="sendQuickPrompt('Gợi ý cho tôi các việc làm đang tuyển nổi bật')">Tìm việc làm</button>
           <button type="button" class="ai-chip" onclick="sendQuickPrompt('Cách viết CV chuẩn không bị sáo rỗng?')">Viết CV hiệu quả</button>
-          <button type="button" class="ai-chip" onclick="sendQuickPrompt('Câu hỏi phỏng vấn IT thường gặp và cách trả lời?')">Câu hỏi phỏng vấn</button>
+          <button type="button" class="ai-chip" onclick="sendQuickPrompt('Những câu hỏi phỏng vấn thường gặp và cách trả lời?')">Câu hỏi phỏng vấn</button>
           <button type="button" class="ai-chip" onclick="sendQuickPrompt('Cách đàm phán lương khi nhận offer mới?')">Đàm phán lương</button>
         @endif
       </div>
