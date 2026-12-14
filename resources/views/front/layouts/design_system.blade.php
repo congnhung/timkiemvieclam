@@ -38,12 +38,12 @@
   --c-accent-blue: #0066ff;
   --c-accent-purple: #9333ea;
 
-  /* Colors — Semantic */
+  /* Colors — Semantic (High-contrast projector-friendly) */
   --c-text:        var(--c-gray-900);
-  --c-text-sub:    var(--c-gray-500);
+  --c-text-sub:    #475569;
   --c-text-inv:    var(--c-white);
-  --c-border:      var(--c-gray-200);
-  --c-bg:          var(--c-gray-50);
+  --c-border:      #cbd5e1;
+  --c-bg:          #f1f5f9;
   --c-bg-white:    var(--c-white);
 
   /* Typography — Lexend */
@@ -2449,5 +2449,43 @@ html.dark .tw-btn-chat-ntd:hover {
 }
 .hover-brand:hover {
   color: #00b14f !important;
+}
+
+/* Projector-Ready High Contrast (Light Mode only) */
+html:not([data-theme="dark"]) .text-muted {
+  color: #334155 !important;
+}
+html:not([data-theme="dark"]) .text-secondary {
+  color: #1e293b !important;
+}
+html:not([data-theme="dark"]) .card,
+html:not([data-theme="dark"]) .tw-card,
+html:not([data-theme="dark"]) .tw-job-card,
+html:not([data-theme="dark"]) .tw-company-card {
+  border-color: #cbd5e1 !important;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+}
+html:not([data-theme="dark"]) .border,
+html:not([data-theme="dark"]) .border-top,
+html:not([data-theme="dark"]) .border-bottom {
+  border-color: #cbd5e1 !important;
+}
+html:not([data-theme="dark"]) .form-control,
+html:not([data-theme="dark"]) .form-select,
+html:not([data-theme="dark"]) .tw-input {
+  border-color: #94a3b8 !important;
+  color: #0f172a !important;
+}
+html:not([data-theme="dark"]) .badge {
+  font-weight: 600;
+}
+html:not([data-theme="dark"]) .table th {
+  color: #0f172a !important;
+  font-weight: 700;
+  border-color: #cbd5e1 !important;
+}
+html:not([data-theme="dark"]) .table td {
+  color: #0f172a;
+  border-color: #cbd5e1 !important;
 }
 </style>

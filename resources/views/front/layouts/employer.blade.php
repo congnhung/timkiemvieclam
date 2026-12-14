@@ -175,11 +175,11 @@
     body.tw-emp-body .form-select,
     body.tw-emp-body .tw-input {
       font-size: 13.5px !important;
-      font-weight: 400 !important;
+      font-weight: 500 !important;
       height: 40px;
       padding: 8px 12px !important;
       border-radius: 8px !important;
-      border: 1px solid #cbd5e1 !important;
+      border: 1.5px solid #94a3b8 !important;
       color: #0f172a;
       background-color: #ffffff;
     }
@@ -214,13 +214,23 @@
     }
     body.tw-emp-body table th {
       font-size: 12px !important;
-      font-weight: 600 !important;
+      font-weight: 700 !important;
       text-transform: uppercase;
       letter-spacing: 0.03em;
-      color: #64748b !important;
+      color: #0f172a !important;
+      background-color: #f1f5f9 !important;
+      border-bottom: 1.5px solid #cbd5e1 !important;
     }
     body.tw-emp-body table td {
       font-size: 13.5px !important;
+      color: #0f172a;
+      border-color: #cbd5e1 !important;
+    }
+    body.tw-emp-body .text-muted {
+      color: #334155 !important;
+    }
+    body.tw-emp-body .border {
+      border-color: #cbd5e1 !important;
     }
     body.tw-emp-body .tw-detail-title {
       font-size: 18px !important;
@@ -472,9 +482,9 @@
 
     .tw-saas-card {
       background: #ffffff;
-      border: 1px solid #e2e8f0;
+      border: 1.5px solid #cbd5e1;
       border-radius: 12px;
-      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.07);
       padding: 20px;
     }
 
@@ -482,7 +492,7 @@
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
-      border-bottom: 1px solid #e2e8f0;
+      border-bottom: 1.5px solid #cbd5e1;
       padding-bottom: 12px;
       margin-bottom: 16px;
     }

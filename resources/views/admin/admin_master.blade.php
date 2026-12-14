@@ -59,6 +59,33 @@
         -webkit-font-smoothing: antialiased;
         -moz-osx-font-smoothing: grayscale;
       }
+
+      /* Projector-Ready High Contrast (Admin Light Mode only) */
+      html:not([data-admin-theme="dark"]) .card {
+        border: 1.5px solid #cbd5e1 !important;
+        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06) !important;
+      }
+      html:not([data-admin-theme="dark"]) .text-muted {
+        color: #334155 !important;
+      }
+      html:not([data-admin-theme="dark"]) .table thead th {
+        color: #0f172a !important;
+        font-weight: 700 !important;
+        background-color: #f1f5f9 !important;
+        border-bottom: 1.5px solid #cbd5e1 !important;
+      }
+      html:not([data-admin-theme="dark"]) .table tbody td {
+        color: #0f172a !important;
+        border-color: #cbd5e1 !important;
+      }
+      html:not([data-admin-theme="dark"]) .form-control,
+      html:not([data-admin-theme="dark"]) .form-select {
+        border: 1.5px solid #94a3b8 !important;
+        color: #0f172a !important;
+      }
+      html:not([data-admin-theme="dark"]) .badge {
+        font-weight: 600 !important;
+      }
     </style>
 
     @if (request()->routeIs('admin.edit.*', 'admin.handbook.*', 'admin.mbtiQuestions.*'))
