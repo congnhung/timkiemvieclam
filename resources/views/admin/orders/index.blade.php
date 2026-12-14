@@ -2,17 +2,17 @@
 @section('content')
   <div class="page-title-head d-flex align-items-sm-center flex-sm-row flex-column gap-2 mb-3">
     <div class="flex-grow-1">
-      <h4 class="fs-18 fw-semibold mb-0">Quản lý Đơn hàng, Doanh thu &amp; Kê khai Thuế</h4>
-      <p class="text-muted small mb-0">Theo dõi doanh thu theo kỳ (1–2–3 tháng hoặc tùy chọn), tính thuế GTGT / TNDN, lợi nhuận ròng và duyệt đơn NTD</p>
+      <h4 class="fs-18 fw-semibold mb-0">Quản lý Đơn hàng &amp; Doanh thu</h4>
+      <p class="text-muted small mb-0">Theo dõi doanh thu theo kỳ (1–2–3 tháng hoặc tùy chọn) và duyệt đơn đăng ký gói dịch vụ NTD</p>
     </div>
     <div>
       <a href="{{ route('admin.orders.exportRevenue', request()->query()) }}" class="btn btn-sm btn-success fw-semibold">
-        <i class="ti ti-download me-1"></i> Xuất báo cáo thuế (.csv)
+        <i class="ti ti-download me-1"></i> Xuất báo cáo doanh thu (.csv)
       </a>
     </div>
   </div>
 
-  {{-- Thanh chọn kỳ báo cáo (1 / 2 / 3 tháng / Tất cả / Tùy chọn ngày) & Thuế suất --}}
+  {{-- Thanh chọn kỳ báo cáo (1 / 2 / 3 tháng / Tất cả / Tùy chọn ngày) --}}
   <div class="card border-0 shadow-sm mb-4">
     <div class="card-body py-3">
       <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 pb-2 border-bottom">
@@ -21,9 +21,6 @@
           @php
             $baseParams = [
               'status' => $statusFilter,
-              'vat_rate' => $report['vat_rate'],
-              'cit_rate' => $report['cit_rate'],
-              'operating_cost' => $report['operating_cost'],
             ];
           @endphp
           <a href="{{ route('admin.orders.index', array_merge($baseParams, ['period' => '1m'])) }}"
@@ -51,94 +48,62 @@
       <form action="{{ route('admin.orders.index') }}" method="GET" class="row g-2 align-items-end">
         <input type="hidden" name="period" value="custom">
         <input type="hidden" name="status" value="{{ $statusFilter }}">
-        <div class="col-md-2 col-sm-6">
+        <div class="col-md-4 col-sm-6">
           <label class="form-label small text-muted mb-1">Từ ngày</label>
           <input type="date" name="from_date" value="{{ $report['from_date'] }}" class="form-control form-control-sm">
         </div>
-        <div class="col-md-2 col-sm-6">
+        <div class="col-md-4 col-sm-6">
           <label class="form-label small text-muted mb-1">Đến ngày</label>
           <input type="date" name="to_date" value="{{ $report['to_date'] }}" class="form-control form-control-sm">
         </div>
-        <div class="col-md-2 col-sm-4">
-          <label class="form-label small text-muted mb-1">Thuế GTGT / VAT (%)</label>
-          <input type="number" step="0.5" min="0" max="30" name="vat_rate" value="{{ $report['vat_rate'] }}" class="form-control form-control-sm">
-        </div>
-        <div class="col-md-2 col-sm-4">
-          <label class="form-label small text-muted mb-1">Thuế TNDN (%)</label>
-          <input type="number" step="0.5" min="0" max="50" name="cit_rate" value="{{ $report['cit_rate'] }}" class="form-control form-control-sm">
-        </div>
-        <div class="col-md-2 col-sm-4">
-          <label class="form-label small text-muted mb-1">Chi phí vận hành (đ)</label>
-          <input type="number" min="0" step="10000" name="operating_cost" value="{{ $report['operating_cost'] }}" class="form-control form-control-sm" placeholder="0">
-        </div>
-        <div class="col-md-2">
+        <div class="col-md-4">
           <button type="submit" class="btn btn-sm btn-primary w-100 fw-semibold">
-            <i class="ti ti-calculator me-1"></i> Tính doanh thu
+            <i class="ti ti-search me-1"></i> Xem doanh thu
           </button>
         </div>
       </form>
     </div>
   </div>
 
-  {{-- 4 Thẻ chỉ số Doanh thu - Thuế phải nộp - Lợi nhuận sau thuế --}}
+  {{-- 3 Thẻ chỉ số Doanh thu & Đơn hàng --}}
   <div class="row g-3 mb-4">
-    <div class="col-md-3 col-sm-6">
+    <div class="col-md-4 col-sm-6">
       <div class="card border-0 shadow-sm h-100" style="border-left: 4px solid #00b14f !important;">
         <div class="card-body">
           <div class="text-muted small mb-1">Tổng doanh thu (trong kỳ)</div>
-          <h4 class="fw-bold text-dark mb-1">{{ number_format($report['gross_revenue'], 0, ',', '.') }}đ</h4>
-          <div class="small text-muted">{{ $report['approved_orders_count'] }} đơn đã duyệt · Sau VAT: <strong>{{ number_format($report['revenue_excl_vat'], 0, ',', '.') }}đ</strong></div>
+          <h4 class="fw-bold text-success mb-1">{{ number_format($report['gross_revenue'], 0, ',', '.') }}đ</h4>
+          <div class="small text-muted">Từ <strong class="text-dark">{{ $report['approved_orders_count'] }}</strong> đơn hàng đã duyệt</div>
         </div>
       </div>
     </div>
 
-    <div class="col-md-3 col-sm-6">
-      <div class="card border-0 shadow-sm h-100" style="border-left: 4px solid #ef4444 !important;">
-        <div class="card-body">
-          <div class="text-muted small mb-1">Tổng thuế phải đóng</div>
-          <h4 class="fw-bold text-danger mb-1">{{ number_format($report['total_tax'], 0, ',', '.') }}đ</h4>
-          <div class="small text-muted">
-            VAT ({{ $report['vat_rate'] }}%): <strong>{{ number_format($report['vat_tax'], 0, ',', '.') }}đ</strong>
-            · TNDN ({{ $report['cit_rate'] }}%): <strong>{{ number_format($report['cit_tax'], 0, ',', '.') }}đ</strong>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div class="col-md-3 col-sm-6">
-      <div class="card border-0 shadow-sm h-100" style="border-left: 4px solid #0284c7 !important;">
-        <div class="card-body">
-          <div class="text-muted small mb-1">Lợi nhuận ròng (sau thuế)</div>
-          <h4 class="fw-bold {{ $report['net_profit'] >= 0 ? 'text-success' : 'text-danger' }} mb-1">
-            {{ number_format($report['net_profit'], 0, ',', '.') }}đ
-          </h4>
-          <div class="small text-muted">
-            Trước thuế: <strong>{{ number_format($report['profit_before_tax'], 0, ',', '.') }}đ</strong>
-            @if ($report['operating_cost'] > 0)
-              · CP: {{ number_format($report['operating_cost'], 0, ',', '.') }}đ
-            @endif
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div class="col-md-3 col-sm-6">
+    <div class="col-md-4 col-sm-6">
       <div class="card border-0 shadow-sm h-100" style="border-left: 4px solid #f59e0b !important;">
         <div class="card-body">
-          <div class="text-muted small mb-1">Đơn chờ duyệt / NTD Pro-VIP</div>
+          <div class="text-muted small mb-1">Đơn hàng chờ duyệt</div>
           <h4 class="fw-bold text-warning mb-1">{{ $stats['pending_count'] }} <span class="fs-14 text-muted fw-normal">đơn chờ</span></h4>
-          <div class="small text-muted">Đang hoạt động: <strong class="text-dark">{{ $stats['active_plans'] }}</strong> doanh nghiệp trả phí</div>
+          <div class="small text-muted">Cần kiểm tra và xác nhận thanh toán</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-md-4 col-sm-12">
+      <div class="card border-0 shadow-sm h-100" style="border-left: 4px solid #0284c7 !important;">
+        <div class="card-body">
+          <div class="text-muted small mb-1">Doanh nghiệp gói Pro / VIP</div>
+          <h4 class="fw-bold text-primary mb-1">{{ $stats['active_plans'] }} <span class="fs-14 text-muted fw-normal">doanh nghiệp</span></h4>
+          <div class="small text-muted">Đang sử dụng gói dịch vụ còn hiệu lực</div>
         </div>
       </div>
     </div>
   </div>
 
-  {{-- Bảng tổng hợp Doanh thu & Nghĩa vụ thuế theo từng tháng --}}
+  {{-- Bảng tổng hợp Doanh thu theo từng tháng --}}
   @if (!empty($report['monthly_breakdown']))
     <div class="card border-0 shadow-sm mb-4">
       <div class="card-header bg-white py-2.5 d-flex justify-content-between align-items-center">
-        <h6 class="mb-0 fw-semibold text-dark">Bảng kê khai Doanh thu – Thuế – Lợi nhuận theo từng tháng</h6>
-        <span class="small text-muted">VAT {{ $report['vat_rate'] }}% (tách từ giá bán) · TNDN {{ $report['cit_rate'] }}%</span>
+        <h6 class="mb-0 fw-semibold text-dark">Bảng tổng hợp Doanh thu theo từng tháng</h6>
+        <span class="small text-muted">{{ $report['period_label'] }}</span>
       </div>
       <div class="card-body p-0">
         <div class="table-responsive">
@@ -146,13 +111,8 @@
             <thead class="table-light">
               <tr>
                 <th class="ps-3 py-2">Tháng</th>
-                <th class="py-2 text-center">Số đơn duyệt</th>
-                <th class="py-2 text-end">Doanh thu gộp</th>
-                <th class="py-2 text-end">Thuế GTGT ({{ $report['vat_rate'] }}%)</th>
-                <th class="py-2 text-end">Doanh thu tính thuế</th>
-                <th class="py-2 text-end">Thuế TNDN ({{ $report['cit_rate'] }}%)</th>
-                <th class="py-2 text-end">Tổng thuế nộp</th>
-                <th class="py-2 text-end pe-3">Lợi nhuận sau thuế</th>
+                <th class="py-2 text-center">Số đơn đã duyệt</th>
+                <th class="py-2 text-end pe-3">Tổng doanh thu</th>
               </tr>
             </thead>
             <tbody>
@@ -160,12 +120,7 @@
                 <tr>
                   <td class="ps-3 fw-semibold text-dark">{{ $mRow['month_label'] }}</td>
                   <td class="text-center">{{ $mRow['order_count'] }}</td>
-                  <td class="text-end fw-semibold">{{ number_format($mRow['gross'], 0, ',', '.') }}đ</td>
-                  <td class="text-end text-danger">{{ number_format($mRow['vat'], 0, ',', '.') }}đ</td>
-                  <td class="text-end">{{ number_format($mRow['excl_vat'], 0, ',', '.') }}đ</td>
-                  <td class="text-end text-danger">{{ number_format($mRow['cit'], 0, ',', '.') }}đ</td>
-                  <td class="text-end fw-bold text-danger">{{ number_format($mRow['total_tax'], 0, ',', '.') }}đ</td>
-                  <td class="text-end pe-3 fw-bold text-success">{{ number_format($mRow['net_profit'], 0, ',', '.') }}đ</td>
+                  <td class="text-end pe-3 fw-bold text-success">{{ number_format($mRow['gross'], 0, ',', '.') }}đ</td>
                 </tr>
               @endforeach
             </tbody>

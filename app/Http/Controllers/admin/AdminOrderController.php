@@ -163,50 +163,34 @@ class AdminOrderController extends Controller
     }
 
     /**
-     * Xuất báo cáo Doanh thu - Thuế - Lợi nhuận ra file CSV (mở trực tiếp bằng Excel)
+     * Xuất báo cáo Doanh thu ra file CSV (mở trực tiếp bằng Excel)
      */
     public function exportRevenue(Request $request)
     {
         $report = $this->buildFinancialReport($request);
-        $filename = 'bao_cao_doanh_thu_thue_' . now()->format('Ymd_His') . '.csv';
+        $filename = 'bao_cao_doanh_thu_' . now()->format('Ymd_His') . '.csv';
 
         return response()->streamDownload(function () use ($report) {
             $out = fopen('php://output', 'w');
             // UTF-8 BOM để Excel hiển thị chuẩn tiếng Việt
             fprintf($out, chr(0xEF) . chr(0xBB) . chr(0xBF));
 
-            fputcsv($out, ['BÁO CÁO DOANH THU, THUẾ & LỢI NHUẬN GÓI DỊCH VỤ NHÀ TUYỂN DỤNG']);
+            fputcsv($out, ['BÁO CÁO DOANH THU GÓI DỊCH VỤ NHÀ TUYỂN DỤNG']);
             fputcsv($out, ['Kỳ báo cáo', $report['period_label']]);
-            fputcsv($out, ['Thuế suất GTGT (VAT)', $report['vat_rate'] . '%']);
-            fputcsv($out, ['Thuế suất TNDN', $report['cit_rate'] . '%']);
-            fputcsv($out, ['Chi phí vận hành khai báo (VNĐ)', $report['operating_cost']]);
-            fputcsv($out, []);
-
-            fputcsv($out, ['TỔNG HỢP KỲ BÁO CÁO', 'SỐ TIỀN (VNĐ)']);
-            fputcsv($out, ['Tổng doanh thu (đã duyệt)', $report['gross_revenue']]);
-            fputcsv($out, ['Thuế GTGT (VAT ' . $report['vat_rate'] . '%)', $report['vat_tax']]);
-            fputcsv($out, ['Doanh thu chưa thuế (sau VAT)', $report['revenue_excl_vat']]);
-            fputcsv($out, ['Chi phí vận hành', $report['operating_cost']]);
-            fputcsv($out, ['Lợi nhuận trước thuế', $report['profit_before_tax']]);
-            fputcsv($out, ['Thuế TNDN (' . $report['cit_rate'] . '%)', $report['cit_tax']]);
-            fputcsv($out, ['Tổng thuế phải nộp (VAT + TNDN)', $report['total_tax']]);
-            fputcsv($out, ['Lợi nhuận ròng sau thuế', $report['net_profit']]);
+            fputcsv($out, ['Số đơn đã duyệt', $report['approved_orders_count']]);
+            fputcsv($out, ['Tổng doanh thu (VNĐ)', $report['gross_revenue']]);
             fputcsv($out, []);
 
             fputcsv($out, ['CHI TIẾT ĐƠN HÀNG ĐÃ DUYỆT TRONG KỲ']);
-            fputcsv($out, ['Mã đơn', 'Ngày duyệt', 'Doanh nghiệp', 'Email', 'Gói dịch vụ', 'Doanh thu (VNĐ)', 'VAT (VNĐ)', 'Doanh thu sau VAT (VNĐ)']);
+            fputcsv($out, ['Mã đơn', 'Ngày duyệt', 'Doanh nghiệp', 'Email', 'Gói dịch vụ', 'Doanh thu (VNĐ)']);
             foreach ($report['approved_orders'] as $ord) {
-                $amt = (int) $ord->amount;
-                $vat = $report['vat_rate'] > 0 ? (int) round($amt * $report['vat_rate'] / (100 + $report['vat_rate'])) : 0;
                 fputcsv($out, [
                     $ord->order_code,
                     ($ord->approved_at ?? $ord->created_at)?->format('d/m/Y H:i') ?? '',
                     $ord->employer->company_name ?: ($ord->employer->fullname ?? ''),
                     $ord->employer->email ?? '',
                     $ord->package->name ?? '',
-                    $amt,
-                    $vat,
-                    $amt - $vat,
+                    (int) $ord->amount,
                 ]);
             }
 
