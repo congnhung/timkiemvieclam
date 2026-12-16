@@ -800,7 +800,8 @@ class AccountController extends Controller
     $jobs = $jobQuery->paginate(10)->withQueryString();
 
     foreach ($jobs as $job) {
-      if ($job->applications->count() >= $job->vacancy && $job->status == 1) {
+      $hiredCount = $job->applications->where('status', '3')->count();
+      if ($job->vacancy > 0 && $hiredCount >= $job->vacancy && $job->status == 1) {
         $job->status = 3;
         $job->save();
       }
@@ -974,7 +975,7 @@ class AccountController extends Controller
 
     foreach ($jobApplications as $jobApplication) {
       $job = $jobApplication->job;
-      if ($job && $job->applications->count() >= $job->vacancy) {
+      if ($job && $job->vacancy > 0 && $job->status == 1 && $job->applications->where('status', '3')->count() >= $job->vacancy) {
         $job->status = 3;
         $job->save();
       }

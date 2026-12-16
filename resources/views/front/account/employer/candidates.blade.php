@@ -222,7 +222,16 @@
                 @endif
               </td>
               <td class="py-2.5 px-1 text-center text-nowrap">
-                @if ($score)
+                @php
+                  $isQuickNoCv = ($app->cv_type === 'quick' || $app->cv_path === 'quick:no_cv');
+                  $hasRealCv = !$isQuickNoCv && ($app->resume_id || (!empty($app->cv_path) && str_starts_with($app->cv_path, 'online:')));
+                @endphp
+                @if ($isQuickNoCv || (!$hasRealCv && !$score))
+                  <span class="badge rounded-pill bg-light text-muted border px-2 py-1" style="font-size: 10.5px;"
+                    title="Hồ sơ ứng tuyển nhanh không đính kèm CV nên không áp dụng chấm điểm AI Match">
+                    Không chấm AI
+                  </span>
+                @elseif ($score)
                   <button type="button" id="atsAiScoreBtn{{ $app->id }}" class="btn btn-sm fw-bold rounded-pill px-2 py-1"
                     style="background: {{ $scoreBg }}; color: {{ $scoreColor }}; font-size: 11.5px;"
                     data-bs-toggle="modal" data-bs-target="#atsAiModal{{ $app->id }}">

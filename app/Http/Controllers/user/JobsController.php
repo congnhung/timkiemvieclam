@@ -434,9 +434,9 @@ class JobsController extends Controller
       return view('errors.404');
     }
 
-    $applicationCount = JobApplication::where('job_id', $id)->count();
+    $hiredCount = JobApplication::where('job_id', $id)->where('status', '3')->count();
 
-    $isApplicationFull = $applicationCount == $job->vacancy;
+    $isApplicationFull = $job->vacancy > 0 && $hiredCount >= $job->vacancy;
 
     $sort = $request->input('sort', 'latest');
     $applicationsQuery = JobApplication::where('job_id', $id)->with(['user', 'resume']);
@@ -449,17 +449,15 @@ class JobsController extends Controller
 
     $applications = $applicationsQuery->get();
 
-    // Tự động tính điểm AI Match cho các ứng viên chưa có điểm
+    // Chỉ tự động tính điểm AI Match cho hồ sơ có đính kèm CV thực tế (không chấm cho ứng tuyển nhanh không CV)
     $gemini = app(\App\Services\GeminiService::class);
     foreach ($applications as $app) {
-      if ($app->ai_match_score === null) {
-        $resumeToScore = $app->resume ?? Resume::where('user_id', $app->user_id)->orderBy('is_default', 'DESC')->first();
-        if ($resumeToScore) {
-          $matchData = $gemini->matchScore($job, $resumeToScore);
-          $app->ai_match_score = $matchData['score'] ?? 70;
-          $app->ai_match_data = $matchData;
-          $app->save();
-        }
+      $isQuickNoCv = ($app->cv_type === 'quick' || $app->cv_path === 'quick:no_cv');
+      if (!$isQuickNoCv && $app->ai_match_score === null && $app->resume) {
+        $matchData = $gemini->matchScore($job, $app->resume);
+        $app->ai_match_score = $matchData['score'] ?? 70;
+        $app->ai_match_data = $matchData;
+        $app->save();
       }
     }
 
@@ -615,44 +613,31 @@ class JobsController extends Controller
         : ($filename ?? ('online:' . $resumeId));
       $application->status = "0";
 
-      // Tự động tính điểm AI Match Score bằng Google Gemini AI ngay khi nộp hồ sơ
-      $resumeToScore = null;
-      if ($resumeId) {
-        $resumeToScore = Resume::find($resumeId);
+      // Chỉ chấm điểm AI Match khi ứng viên thực sự nộp kèm CV Online (ứng tuyển nhanh không CV sẽ để trống điểm AI, không tự lấy CV ngành khác)
+      if ($cvType === 'quick') {
+        $application->ai_match_score = null;
+        $application->ai_match_data = null;
       } else {
-        $resumeToScore = Resume::bestForUser(Auth::id());
-      }
-      if (!$resumeToScore && $cvType === 'quick' && is_array($quickApplyData)) {
-        $resumeToScore = (object) [
-          'candidate_title' => $job->title ?? 'Ứng viên ứng tuyển nhanh',
-          'objective' => $quickApplyData['summary'] ?? ($coverInput ?? ''),
-          'skills_data' => [],
-          'experience_data' => !empty($quickApplyData['experience'])
-            ? [['position' => 'Kinh nghiệm khai báo', 'company' => $quickApplyData['province'] ?? '', 'description' => $quickApplyData['experience'] . ' - ' . ($quickApplyData['summary'] ?? '')]]
-            : [],
-          'education_data' => [],
-        ];
-      }
-      if ($resumeToScore) {
-        try {
-          $matchData = null;
-          if ($resumeToScore instanceof Resume) {
+        $resumeToScore = $resumeId ? Resume::find($resumeId) : null;
+        if ($resumeToScore) {
+          try {
+            $matchData = null;
             $cacheKey = "ai_match_v2_{$id}_{$resumeToScore->id}_{$resumeToScore->updated_at?->timestamp}";
             $cached = \Illuminate\Support\Facades\Cache::get($cacheKey);
             if (is_array($cached) && isset($cached['score'])) {
               $matchData = $cached;
             }
+            if (!$matchData) {
+              $gemini = app(\App\Services\GeminiService::class);
+              // Dùng bộ tính điểm nhanh nội bộ (< 5ms) để nộp hồ sơ phản hồi tức thì;
+              // nếu ứng viên đã bấm "Phân tích AI" trước đó thì lấy luôn kết quả AI từ Cache phía trên.
+              $matchData = $gemini->matchScore($job, $resumeToScore, false);
+            }
+            $application->ai_match_score = $matchData['score'] ?? 75;
+            $application->ai_match_data = $matchData;
+          } catch (\Throwable $e) {
+            \Log::warning('Lỗi tính AI Match khi nộp hồ sơ: ' . $e->getMessage());
           }
-          if (!$matchData) {
-            $gemini = app(\App\Services\GeminiService::class);
-            // Dùng Heuristic Engine tức thì (< 5ms) để nộp hồ sơ phản hồi ngay;
-            // nếu ứng viên đã bấm "Phân tích AI" trước đó thì lấy luôn kết quả Gemini từ Cache phía trên.
-            $matchData = $gemini->matchScore($job, $resumeToScore, false);
-          }
-          $application->ai_match_score = $matchData['score'] ?? 75;
-          $application->ai_match_data = $matchData;
-        } catch (\Throwable $e) {
-          \Log::warning('Lỗi tính AI Match khi nộp hồ sơ: ' . $e->getMessage());
         }
       }
 
@@ -838,6 +823,21 @@ class JobsController extends Controller
 
     if ($request->has('approval_status')) {
       $status = (string) $request->approval_status;
+      $wasAlreadyHired = ((string) $application->status === '3');
+
+      // Kiểm soát vượt chỉ tiêu tuyển dụng trước khi chốt Trúng tuyển (status = 3)
+      if ($status === '3' && !$wasAlreadyHired && $application->job) {
+        $vacancy = (int) ($application->job->vacancy ?? 0);
+        $currentHired = JobApplication::where('job_id', $application->job_id)
+          ->where('status', '3')
+          ->count();
+        if ($vacancy > 0 && $currentHired >= $vacancy) {
+          return redirect(url()->previous())->with('toastr', [
+            'error' => "Vị trí này đã tuyển đủ chỉ tiêu ({$currentHired}/{$vacancy} người). Không thể chốt thêm ứng viên trúng tuyển vượt chỉ tiêu — vui lòng tăng Số lượng cần tuyển trong phần Sửa tin nếu muốn tuyển thêm.",
+          ]);
+        }
+      }
+
       $application->status = $status;
 
       // Tự động ghi nhận đã xem nếu chưa có
@@ -1036,6 +1036,20 @@ class JobsController extends Controller
 
       $application->save();
 
+      // Tự động đóng tin tuyển dụng sang trạng thái Đủ chỉ tiêu (status = 3) ngay khi số người trúng tuyển đạt đủ vacancy
+      $autoClosedQuotaMsg = '';
+      if ($status === '3' && $application->job) {
+        $vacancy = (int) ($application->job->vacancy ?? 0);
+        $newHiredCount = JobApplication::where('job_id', $application->job_id)
+          ->where('status', '3')
+          ->count();
+        if ($vacancy > 0 && $newHiredCount >= $vacancy && (int) $application->job->status === 1) {
+          $application->job->status = 3;
+          $application->job->save();
+          $autoClosedQuotaMsg = " Tin tuyển dụng đã đạt đủ chỉ tiêu ({$newHiredCount}/{$vacancy}) và tự động đóng nhận hồ sơ!";
+        }
+      }
+
       // Gửi Email HTML tới địa chỉ Gmail thật của ứng viên và lưu nhật ký vào bảng `email_logs`
       $mailSent = false;
       $mailFailed = false;
@@ -1126,19 +1140,19 @@ class JobsController extends Controller
       }
 
       if ($mailSent) {
-        $toastMsg = $eventType === 'next_round'
+        $toastMsg = ($eventType === 'next_round'
           ? "Đã chốt ĐỖ Vòng {$passedRoundNumber}, hẹn lịch Vòng {$currentRoundNumber} & gửi Gmail tới {$application->user->email}!"
-          : "Cập nhật tiến trình thành công & đã gửi email thông báo tới {$application->user->email}!";
+          : "Cập nhật tiến trình thành công & đã gửi email thông báo tới {$application->user->email}!") . $autoClosedQuotaMsg;
         return redirect(url()->previous())->with('toastr', ['success' => $toastMsg]);
       }
 
       if ($mailFailed) {
         return redirect(url()->previous())->with('toastr', [
-          'warning' => 'Đã lưu tiến trình phỏng vấn trên web, nhưng gửi Gmail thất bại (hãy kiểm tra lại cấu hình SMTP Gmail trong file .env).',
+          'warning' => 'Đã lưu tiến trình phỏng vấn trên web, nhưng gửi Gmail thất bại (hãy kiểm tra lại cấu hình SMTP Gmail trong file .env).' . $autoClosedQuotaMsg,
         ]);
       }
 
-      return redirect(url()->previous())->with('toastr', ['success' => 'Cập nhật trạng thái và tiến trình hồ sơ thành công!']);
+      return redirect(url()->previous())->with('toastr', ['success' => 'Cập nhật trạng thái và tiến trình hồ sơ thành công!' . $autoClosedQuotaMsg]);
     }
 
     return redirect(url()->previous())->with('toastr', ['success' => 'Đã lưu thông tin hồ sơ!']);

@@ -188,7 +188,7 @@
               <td class="py-3 px-2">
                 <div class="d-flex align-items-center flex-wrap gap-1.5 mb-0.5">
                   <span class="fw-bold text-dark">{{ $app->user->fullname ?? 'Ứng viên' }}</span>
-                  @if ($app->ai_match_score)
+                  @if ($app->ai_match_score && $app->cv_type !== 'quick' && $app->cv_path !== 'quick:no_cv')
                     <span class="badge rounded-pill" style="background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; font-size: 10.5px !important;">
                       AI {{ $app->ai_match_score }}%
                     </span>

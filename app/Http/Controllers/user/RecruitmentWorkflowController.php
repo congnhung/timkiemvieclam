@@ -1054,17 +1054,15 @@ class RecruitmentWorkflowController extends Controller
 
         $applications = $query->paginate(12)->withQueryString();
 
-        // Tự động tính điểm AI Match nếu có hồ sơ chưa có điểm
+        // Chỉ tự động tính điểm AI Match nếu hồ sơ có đính kèm CV thực tế (không chấm cho ứng tuyển nhanh không CV)
         $gemini = app(\App\Services\GeminiService::class);
         foreach ($applications as $app) {
-            if ($app->ai_match_score === null && $app->job) {
-                $resumeToScore = $app->resume ?? Resume::bestForUser($app->user_id);
-                if ($resumeToScore) {
-                    $matchData = $gemini->matchScore($app->job, $resumeToScore);
-                    $app->ai_match_score = $matchData['score'] ?? 70;
-                    $app->ai_match_data = $matchData;
-                    $app->save();
-                }
+            $isQuickNoCv = ($app->cv_type === 'quick' || $app->cv_path === 'quick:no_cv');
+            if (!$isQuickNoCv && $app->ai_match_score === null && $app->job && $app->resume) {
+                $matchData = $gemini->matchScore($app->job, $app->resume);
+                $app->ai_match_score = $matchData['score'] ?? 70;
+                $app->ai_match_data = $matchData;
+                $app->save();
             }
         }
 
@@ -1140,21 +1138,15 @@ class RecruitmentWorkflowController extends Controller
             return response()->json(['status' => false, 'message' => 'Không tìm thấy hồ sơ hoặc tin tuyển dụng.'], 404);
         }
 
-        $resumeToScore = $app->resume ?? Resume::bestForUser($app->user_id);
-        if (!$resumeToScore) {
-            $qd = is_array($app->quick_apply_data) ? $app->quick_apply_data : [];
-            $resumeToScore = (object) [
-                'candidate_title' => $app->user->fullname ?? 'Ứng viên',
-                'objective' => $qd['summary'] ?? ($app->cover_letter ?? ''),
-                'skills_data' => [],
-                'experience_data' => !empty($qd['experience'])
-                    ? [['position' => 'Kinh nghiệm khai báo', 'company' => $qd['province'] ?? '', 'description' => $qd['experience']]]
-                    : [],
-                'education_data' => [],
-            ];
+        $isQuickNoCv = ($app->cv_type === 'quick' || $app->cv_path === 'quick:no_cv');
+        if ($isQuickNoCv || !$app->resume) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Hồ sơ này nộp theo dạng ứng tuyển nhanh / chưa đính kèm CV Online nên hệ thống không chấm điểm AI Match.',
+            ], 422);
         }
 
-        $matchData = $gemini->matchScore($app->job, $resumeToScore, true);
+        $matchData = $gemini->matchScore($app->job, $app->resume, true);
         $app->ai_match_score = $matchData['score'] ?? 70;
         $app->ai_match_data = $matchData;
         $app->save();
