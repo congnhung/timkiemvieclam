@@ -801,8 +801,12 @@ class AccountController extends Controller
 
     foreach ($jobs as $job) {
       $hiredCount = $job->applications->where('status', '3')->count();
+      $isExpired = !empty($job->expiration_date) && \Carbon\Carbon::parse($job->expiration_date)->endOfDay()->isPast();
       if ($job->vacancy > 0 && $hiredCount >= $job->vacancy && $job->status == 1) {
         $job->status = 3;
+        $job->save();
+      } elseif ($job->status == 3 && $job->vacancy > $hiredCount && !$isExpired) {
+        $job->status = 1;
         $job->save();
       }
     }
@@ -922,6 +926,16 @@ class AccountController extends Controller
       if ($activePlan['allow_featured']) {
         $job->isFeatured = $request->boolean('isFeatured') ? 1 : 0;
       }
+
+      // Đồng bộ trạng thái Đủ chỉ tiêu <-> Đang hiển thị khi NTD thay đổi Số lượng cần tuyển
+      $hiredCount = JobApplication::where('job_id', $job->id)->where('status', '3')->count();
+      $isExpired = !empty($job->expiration_date) && \Carbon\Carbon::parse($job->expiration_date)->endOfDay()->isPast();
+      if ((int) $job->status === 3 && (int) $job->vacancy > $hiredCount && !$isExpired) {
+        $job->status = 1; // Đã tăng chỉ tiêu lớn hơn số người trúng tuyển -> tự động mở lại tin
+      } elseif ((int) $job->status === 1 && (int) $job->vacancy > 0 && $hiredCount >= (int) $job->vacancy) {
+        $job->status = 3; // Đã đủ chỉ tiêu -> tự động đóng tin
+      }
+
       $job->save();
 
 
