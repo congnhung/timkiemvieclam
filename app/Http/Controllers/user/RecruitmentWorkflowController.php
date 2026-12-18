@@ -96,7 +96,7 @@ class RecruitmentWorkflowController extends Controller
     }
 
     /**
-     * Kho CV Ứng viên — Nhà tuyển dụng chủ động tìm kiếm hồ sơ (Chuẩn TopCV & Vieclam24h)
+     * Kho CV Ứng viên — Lọc trực tiếp từ cơ sở dữ liệu theo đúng vị trí & ngành nghề Nhà tuyển dụng đang tuyển
      */
     public function findCandidates(Request $request)
     {
@@ -105,6 +105,28 @@ class RecruitmentWorkflowController extends Controller
         }
 
         $provinces = config('vietnam_provinces_34.provinces', []);
+        $careers = \App\Models\Careers::where('status', 1)->orderBy('name', 'ASC')->get();
+
+        // Danh sách vị trí đang mở của chính Nhà tuyển dụng (lấy trực tiếp từ bảng `jobs`)
+        $employerJobs = Job::where('user_id', Auth::id())
+            ->where('status', 1)
+            ->with('career')
+            ->orderBy('created_at', 'DESC')
+            ->get();
+
+        // Hỗ trợ tham số `job_id` (và tương thích ngược nếu link cũ truyền `ai_job_id`)
+        $requestedJobId = $request->filled('job_id')
+            ? (int) $request->input('job_id')
+            : ($request->filled('ai_job_id') ? (int) $request->input('ai_job_id') : 0);
+
+        $selectedJob = $requestedJobId > 0
+            ? $employerJobs->firstWhere('id', $requestedJobId)
+            : null;
+
+        $selectedCareer = null;
+        if (!$selectedJob && $request->filled('career_id')) {
+            $selectedCareer = $careers->firstWhere('id', (int) $request->input('career_id'));
+        }
 
         $query = Resume::query()
             ->select('resumes.*')
@@ -112,8 +134,60 @@ class RecruitmentWorkflowController extends Controller
             ->where('users.role', 'user')
             ->where('users.status', 1)
             ->where('users.is_open_to_work', 1)
+            // Loại bỏ các bản nháp CV trống không có chức danh chuyên môn và không có kỹ năng
+            ->where(function ($q) {
+                $q->where(function ($sub) {
+                    $sub->whereNotNull('resumes.candidate_title')
+                        ->where('resumes.candidate_title', '!=', '')
+                        ->where('resumes.candidate_title', '!=', 'Ứng viên tìm việc');
+                })->orWhere(function ($sub) {
+                    $sub->whereNotNull('resumes.skills_data')
+                        ->where('resumes.skills_data', '!=', '[]')
+                        ->where('resumes.skills_data', '!=', '');
+                });
+            })
             ->with('user');
 
+        // Xác định tập từ khóa lọc đúng vị trí / ngành nghề đang tuyển từ CSDL
+        $primaryTerms = [];
+        $domainTerms = [];
+
+        if ($selectedJob) {
+            $extracted = $this->extractJobFilterTerms($selectedJob);
+            $primaryTerms = $extracted['primary'];
+            $domainTerms = $extracted['domain'];
+        } elseif ($selectedCareer) {
+            $domainTerms = $this->extractCareerDomainTerms((string) $selectedCareer->name);
+            $primaryTerms = array_slice($domainTerms, 0, 6);
+        } elseif ($employerJobs->isNotEmpty()) {
+            // Mặc định lọc đúng theo tất cả các vị trí công ty đang tuyển — ẩn hoàn toàn CV trái ngành
+            foreach ($employerJobs as $eJob) {
+                $extracted = $this->extractJobFilterTerms($eJob);
+                $primaryTerms = array_merge($primaryTerms, $extracted['primary']);
+                $domainTerms = array_merge($domainTerms, $extracted['domain']);
+            }
+            $primaryTerms = array_values(array_unique($primaryTerms));
+            $domainTerms = array_values(array_unique($domainTerms));
+        } elseif (!empty(Auth::user()->company_industry)) {
+            // Nếu công ty chưa đăng tin nào nhưng có khai báo ngành nghề hoạt động -> lọc theo ngành công ty
+            $domainTerms = $this->extractCareerDomainTerms((string) Auth::user()->company_industry);
+            $primaryTerms = array_slice($domainTerms, 0, 6);
+        }
+
+        $allMatchTerms = array_values(array_unique(array_merge($primaryTerms, $domainTerms)));
+
+        // Áp bộ lọc chặt trực tiếp bằng SQL WHERE trên Chức danh & Kỹ năng CV để chỉ hiện ứng viên đúng ngành, ẩn hoàn toàn CV trái ngành
+        if (!empty($allMatchTerms)) {
+            $query->where(function ($q) use ($allMatchTerms) {
+                foreach ($allMatchTerms as $term) {
+                    $like = '%' . $term . '%';
+                    $q->orWhere('resumes.candidate_title', 'like', $like)
+                        ->orWhere('resumes.skills_data', 'like', $like);
+                }
+            });
+        }
+
+        // Lọc bổ sung theo từ khóa tìm kiếm do Nhà tuyển dụng nhập
         if ($request->filled('keyword')) {
             $kw = trim($request->keyword);
             $query->where(function ($q) use ($kw) {
@@ -126,6 +200,7 @@ class RecruitmentWorkflowController extends Controller
             });
         }
 
+        // Lọc theo Tỉnh / Thành phố
         if ($request->filled('province')) {
             $prov = trim($request->province);
             $cleanProv = preg_replace('/^(Thành phố|Tỉnh)\s+/ui', '', $prov);
@@ -137,71 +212,26 @@ class RecruitmentWorkflowController extends Controller
             });
         }
 
-        // Danh sách công việc đang mở của Nhà tuyển dụng để gửi lời mời & chạy AI đối chiếu kho CV
-        $employerJobs = Job::where('user_id', Auth::id())
-            ->where('status', 1)
-            ->with('career')
-            ->orderBy('created_at', 'DESC')
-            ->get();
-
-        // AI Quét Kho CV cho 1 công việc cụ thể mà Nhà tuyển dụng chọn (?ai_job_id=...)
-        $selectedAiJob = null;
-        $aiPoolSummary = null;
-        $aiScoreMap = [];
-
-        if ($request->filled('ai_job_id')) {
-            $selectedAiJob = $employerJobs->firstWhere('id', (int) $request->ai_job_id);
-        }
-
-        if ($selectedAiJob) {
-            $allPool = $query->orderBy('resumes.is_default', 'DESC')
-                ->orderBy('resumes.updated_at', 'DESC')
-                ->get();
-
-            $talentMatch = app(\App\Services\TalentMatchService::class);
-            $analysis = $talentMatch->analyzePoolForJob($selectedAiJob, $allPool, Auth::id());
-
-            $aiPoolSummary = [
-                'total_pool' => $analysis['total_pool'],
-                'matched_count' => $analysis['matched_count'],
-                'high_count' => $analysis['high_count'],
-                'medium_count' => $analysis['medium_count'],
-                'match_rate' => $analysis['match_rate'],
-                'avg_matched_score' => $analysis['avg_matched_score'],
-                'job_skills' => $analysis['job_skills'],
-            ];
-
-            $onlyMatched = $request->get('only_matched') === '1';
-            $rankedResumes = collect();
-            foreach ($analysis['candidates'] as $item) {
-                $cv = $item['resume'];
-                $aiScoreMap[$cv->id] = [
-                    'score' => $item['score'],
-                    'tier' => $item['tier'],
-                    'matched_skills' => $item['matched_skills'],
-                    'missing_skills' => $item['missing_skills'],
-                    'already_applied' => $item['already_applied'],
-                ];
-                if (!$onlyMatched || $item['score'] >= 55) {
-                    $rankedResumes->push($cv);
-                }
+        // Sắp xếp bằng SQL theo độ khớp chức danh & kỹ năng (ưu tiên ứng viên khớp đúng vị trí lên đầu)
+        if (!empty($primaryTerms)) {
+            $orderParts = [];
+            $bindings = [];
+            foreach (array_slice($primaryTerms, 0, 10) as $term) {
+                $like = '%' . $term . '%';
+                $orderParts[] = '(CASE WHEN resumes.candidate_title LIKE ? THEN 10 ELSE 0 END)';
+                $bindings[] = $like;
+                $orderParts[] = '(CASE WHEN resumes.skills_data LIKE ? THEN 4 ELSE 0 END)';
+                $bindings[] = $like;
+                $orderParts[] = '(CASE WHEN resumes.objective LIKE ? THEN 2 ELSE 0 END)';
+                $bindings[] = $like;
             }
-
-            $perPage = 9;
-            $page = max(1, (int) $request->get('page', 1));
-            $resumes = new \Illuminate\Pagination\LengthAwarePaginator(
-                $rankedResumes->forPage($page, $perPage)->values(),
-                $rankedResumes->count(),
-                $perPage,
-                $page,
-                ['path' => $request->url(), 'query' => $request->query()]
-            );
-        } else {
-            $resumes = $query->orderBy('resumes.is_default', 'DESC')
-                ->orderBy('resumes.updated_at', 'DESC')
-                ->paginate(9)
-                ->withQueryString();
+            $query->orderByRaw('(' . implode(' + ', $orderParts) . ') DESC', $bindings);
         }
+
+        $resumes = $query->orderBy('resumes.is_default', 'DESC')
+            ->orderBy('resumes.updated_at', 'DESC')
+            ->paginate(10)
+            ->withQueryString();
 
         // Lấy danh sách ứng viên đã được Nhà tuyển dụng này mời từ bảng `job_invitations`
         $invitations = \App\Models\JobInvitation::where('employer_id', Auth::id())
@@ -221,13 +251,165 @@ class RecruitmentWorkflowController extends Controller
         return view('front.account.employer.find-candidates', [
             'resumes' => $resumes,
             'provinces' => $provinces,
+            'careers' => $careers,
             'employerJobs' => $employerJobs,
             'invitedMap' => $invitedMap,
             'invitedCount' => $invitedCount,
-            'selectedAiJob' => $selectedAiJob,
-            'aiPoolSummary' => $aiPoolSummary,
-            'aiScoreMap' => $aiScoreMap,
+            'selectedJob' => $selectedJob,
+            'selectedCareer' => $selectedCareer,
+            'highlightTerms' => array_values(array_unique(array_merge($primaryTerms, $domainTerms))),
         ]);
+    }
+
+    /**
+     * Trích xuất từ khóa chuyên môn (chức danh, kỹ năng, ngành nghề) từ 1 tin tuyển dụng để lọc SQL
+     */
+    private function extractJobFilterTerms(Job $job): array
+    {
+        $primary = [];
+        $domain = [];
+
+        $noiseWords = [
+            'tuyển dụng', 'tuyển gấp', 'nhân viên', 'chuyên viên', 'kỹ sư', 'thực tập sinh',
+            'trưởng phòng', 'phó phòng', 'giám đốc', 'quản lý', 'toàn thời gian', 'bán thời gian',
+            'fulltime', 'parttime', 'lương cao', 'không yêu cầu', 'senior', 'junior', 'middle',
+            'fresher', 'intern', 'leader', 'manager', 'staff', 'executive', 'tại', 'và', 'cho',
+            // Bỏ các từ viết tắt quá ngắn dễ trùng chuỗi con trong SQL LIKE (VD: 'git' trùng 'digital', 'soc' trùng 'chăm sóc')
+            'git', 'soc', 'pr', 'it', 'hr', 'qa', 'qc', 'ai', 'ui', 'ux', 'bi', 'pm', 'ba',
+        ];
+
+        $rawTitle = trim(strip_tags((string) $job->title));
+        $lowerTitle = mb_strtolower($rawTitle, 'UTF-8');
+
+        // 1. Lấy các cụm từ khóa kỹ năng khai báo trong `jobs.keywords`
+        if (!empty($job->keywords)) {
+            $kwParts = preg_split('/[,;|\/]+/u', strip_tags((string) $job->keywords));
+            foreach ($kwParts as $part) {
+                $clean = mb_strtolower(trim($part), 'UTF-8');
+                if (mb_strlen($clean, 'UTF-8') >= 3 && !in_array($clean, $noiseWords, true)) {
+                    $primary[] = $clean;
+                }
+            }
+        }
+
+        // 2. Lấy cụm chuyên môn cốt lõi từ tiêu đề tin tuyển dụng (bỏ chức danh chung như "Nhân viên", "Kỹ sư")
+        if ($lowerTitle !== '') {
+            // Tách các thành phần trong dấu ngoặc (...) hoặc dấu / - |
+            if (preg_match_all('/\(([^)]+)\)/u', $lowerTitle, $matches)) {
+                foreach ($matches[1] as $inside) {
+                    foreach (preg_split('/[\/,|;-]+/u', $inside) as $seg) {
+                        $seg = trim($seg);
+                        if (mb_strlen($seg, 'UTF-8') >= 3 && !in_array($seg, $noiseWords, true)) {
+                            $primary[] = $seg;
+                        }
+                    }
+                }
+            }
+
+            $titleWithoutParens = trim(preg_replace('/\([^)]*\)/u', ' ', $lowerTitle));
+            $strippedTitle = trim(preg_replace(
+                '/^(tuyển dụng|tuyển gấp|tuyển|nhân viên|chuyên viên|kỹ sư|thực tập sinh|trưởng phòng|phó phòng|trưởng nhóm|quản lý|senior|junior|middle|fresher|intern)\s+/ui',
+                '',
+                $titleWithoutParens
+            ));
+            if (mb_strlen($strippedTitle, 'UTF-8') >= 3 && !in_array($strippedTitle, $noiseWords, true)) {
+                $primary[] = $strippedTitle;
+            }
+        }
+
+        // 3. Mở rộng từ khóa đồng nghĩa chuẩn theo chuyên ngành để không bỏ sót ứng viên phù hợp,
+        // đồng thời tách biệt chặt từng chuyên ngành (không trộn An ninh mạng với Web Laravel hay Kế toán)
+        $combined = $lowerTitle . ' ' . mb_strtolower((string) $job->keywords, 'UTF-8');
+        $careerName = mb_strtolower(trim((string) ($job->career->name ?? '')), 'UTF-8');
+
+        if (preg_match('/(an ninh mạng|an toàn thông tin|bảo mật|cybersecurity|pentest|siem|firewall|tường lửa)/u', $combined)) {
+            $domain = array_merge($domain, [
+                'an ninh mạng', 'an toàn thông tin', 'bảo mật', '(siem)', 'sự cố an ninh', 'pentest',
+                'kiểm thử xâm nhập', 'tường lửa', 'firewall', 'ids/ips',
+                'quản trị mạng', 'active directory', 'digital forensics',
+                'it helpdesk', 'hệ thống mạng',
+            ]);
+        } elseif (preg_match('/(cskh|chăm sóc khách hàng|dịch vụ khách hàng|tổng đài|call center)/u', $combined)) {
+            $domain = array_merge($domain, [
+                'chăm sóc khách hàng', 'cskh', 'dịch vụ khách hàng', 'tư vấn khách hàng',
+                'quan hệ khách hàng', 'tổng đài', 'call center',
+            ]);
+        } elseif (preg_match('/(tester|qa engineer|qc engineer|kiểm thử)/u', $combined)) {
+            $domain = array_merge($domain, [
+                'tester', 'qa engineer', 'kiểm thử phần mềm', 'test case', 'automation test', 'manual tester',
+            ]);
+        } elseif (preg_match('/(ui\/ux|ui designer|ux designer|product designer|đồ họa|graphic|thiết kế)/u', $combined)) {
+            $domain = array_merge($domain, [
+                'ui/ux', 'product designer', 'figma', 'photoshop', 'illustrator', 'thiết kế đồ họa', 'wireframe',
+            ]);
+        } elseif (preg_match('/(fullstack|backend|frontend|web developer|lập trình|php|laravel|java|nodejs|react|vue|python|flutter|mobile|software|phần mềm)/u', $combined)) {
+            $domain = array_merge($domain, [
+                'lập trình', 'developer', 'fullstack', 'backend', 'frontend', 'web developer',
+            ]);
+            if (str_contains($combined, 'vuejs') || str_contains($combined, 'vue')) {
+                $primary[] = 'vue.js';
+            }
+            if (str_contains($combined, 'restful api')) {
+                $primary[] = 'rest api';
+            }
+        } elseif ($careerName !== '') {
+            $domain = array_merge($domain, $this->extractCareerDomainTerms($careerName));
+        }
+
+        // Bổ sung 1 lần nếu cả primary và domain đều rỗng
+        if (empty($primary) && empty($domain) && $careerName !== '') {
+            $domain = $this->extractCareerDomainTerms($careerName);
+        }
+
+        return [
+            'primary' => array_values(array_unique(array_filter($primary))),
+            'domain' => array_values(array_unique(array_filter($domain))),
+        ];
+    }
+
+    /**
+     * Bản đồ từ khóa chuyên môn chuẩn theo tên ngành nghề (bảng `careers`)
+     */
+    private function extractCareerDomainTerms(string $careerName): array
+    {
+        $c = mb_strtolower(trim($careerName), 'UTF-8');
+        if ($c === '') {
+            return [];
+        }
+
+        $map = [
+            'cntt - phần cứng / mạng' => ['an ninh mạng', 'an toàn thông tin', 'bảo mật', '(siem)', 'quản trị mạng', 'tường lửa', 'it helpdesk', 'hệ thống mạng', 'phần cứng'],
+            'cntt - phần mềm' => ['lập trình', 'developer', 'fullstack', 'backend', 'frontend', 'php', 'laravel', 'java', 'nodejs', 'javascript', 'vue.js', 'vuejs', 'react', 'python', 'tester', 'qa engineer'],
+            'kế toán / kiểm toán' => ['kế toán', 'kiểm toán', 'misa', 'thuế', 'báo cáo tài chính'],
+            'tài chính / đầu tư' => ['tài chính', 'đầu tư', 'kế toán', 'thẩm định', 'tín dụng'],
+            'ngân hàng / chứng khoán' => ['ngân hàng', 'quan hệ khách hàng', 'tín dụng', 'thẩm định', 'chứng khoán'],
+            'tiếp thị' => ['marketing', 'digital marketing', 'seo', 'google ads', 'facebook ads', 'content marketing', 'tiếp thị', 'fanpage'],
+            'quảng cáo / khuyến mãi / đối ngoại' => ['marketing', 'quảng cáo', 'seo', 'content marketing', 'google ads', 'facebook ads', 'truyền thông'],
+            'bán hàng / kinh doanh' => ['kinh doanh', 'sales', 'bán hàng', 'b2b', 'telesales', 'crm', 'chốt hợp đồng'],
+            'dịch vụ khách hàng' => ['chăm sóc khách hàng', 'cskh', 'dịch vụ khách hàng', 'quan hệ khách hàng', 'tư vấn khách hàng'],
+            'nhân sự' => ['nhân sự', 'tuyển dụng', 'hrbp', 'c&b', 'luật lao động', 'đào tạo nhân sự'],
+            'nghệ thuật / thiết kế / giải trí' => ['ui/ux', 'designer', 'thiết kế', 'figma', 'photoshop', 'illustrator', 'đồ họa'],
+            'xây dựng' => ['xây dựng', 'revit', 'giám sát thi công', 'bóc tách khối lượng', 'kết cấu', 'công trình'],
+            'kiến trúc' => ['kiến trúc', 'autocad', 'revit', 'thiết kế kiến trúc', 'nội thất'],
+            'kỹ thuật ứng dụng / cơ khí' => ['cơ khí', 'tự động hóa', 'solidworks', 'autocad', 'plc siemens', 'bảo trì dây chuyền'],
+            'xuất nhập khẩu / ngoại thương' => ['xuất nhập khẩu', 'logistics', 'hải quan', 'vnaccs', 'incoterms', 'vận tải'],
+            'vận chuyển / giao thông / kho bãi' => ['logistics', 'kho bãi', 'vận tải', 'chuỗi cung ứng', 'xuất nhập khẩu'],
+            'dược / sinh học' => ['dược sĩ', 'nhà thuốc', 'dược lý', 'gpp', 'gsp', 'trình dược'],
+            'chăm sóc sức khoẻ / y tế' => ['y tế', 'dược sĩ', 'điều dưỡng', 'bác sĩ', 'chăm sóc bệnh nhân', 'lâm sàng'],
+            'điều dưỡng' => ['điều dưỡng', 'chăm sóc bệnh nhân', 'bệnh viện', 'y tế'],
+            'quản lý chất lượng (qa / qc)' => ['qa engineer', 'qc engineer', 'tester', 'kiểm thử phần mềm', 'quản lý chất lượng', 'test case'],
+            'pháp lý / luật' => ['pháp lý', 'luật sư', 'pháp chế', 'tư vấn pháp luật'],
+        ];
+
+        foreach ($map as $key => $terms) {
+            if ($c === $key || str_contains($c, $key) || str_contains($key, $c)) {
+                return $terms;
+            }
+        }
+
+        // Mặc định tách cụm từ theo dấu / trong tên ngành
+        $parts = preg_split('/[\/,-]+/u', $c);
+        return array_values(array_filter(array_map('trim', $parts), fn($p) => mb_strlen($p, 'UTF-8') >= 2));
     }
 
     /**
