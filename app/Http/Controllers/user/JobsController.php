@@ -439,32 +439,39 @@ class JobsController extends Controller
     $isApplicationFull = $job->vacancy > 0 && $hiredCount >= $job->vacancy;
 
     $sort = $request->input('sort', 'latest');
-    $applicationsQuery = JobApplication::where('job_id', $id)->with(['user', 'resume']);
+
+    // Tự động tính điểm AI Match nhanh cho những hồ sơ có đính kèm CV nhưng chưa có điểm (bỏ qua ứng tuyển nhanh không CV)
+    $unscoredApps = JobApplication::where('job_id', $id)
+      ->whereNull('ai_match_score')
+      ->where(function ($q) {
+        $q->whereNull('cv_type')->orWhere('cv_type', '!=', 'quick');
+      })
+      ->where('cv_path', '!=', 'quick:no_cv')
+      ->whereNotNull('resume_id')
+      ->with('resume')
+      ->get();
+
+    if ($unscoredApps->isNotEmpty()) {
+      $gemini = app(\App\Services\GeminiService::class);
+      foreach ($unscoredApps as $app) {
+        if ($app->resume) {
+          $matchData = $gemini->matchScore($job, $app->resume, false);
+          $app->ai_match_score = $matchData['score'] ?? 70;
+          $app->ai_match_data = $matchData;
+          $app->save();
+        }
+      }
+    }
+
+    $applicationsQuery = JobApplication::where('job_id', $id)->with(['user', 'resume', 'interviews', 'offer']);
 
     if ($sort === 'ai_match') {
-      $applicationsQuery->orderByRaw('ai_match_score IS NULL, ai_match_score DESC');
+      $applicationsQuery->orderByRaw('ai_match_score IS NULL, ai_match_score DESC')->orderBy('created_at', 'DESC');
     } else {
       $applicationsQuery->orderBy('created_at', 'DESC');
     }
 
-    $applications = $applicationsQuery->get();
-
-    // Chỉ tự động tính điểm AI Match cho hồ sơ có đính kèm CV thực tế (không chấm cho ứng tuyển nhanh không CV)
-    $gemini = app(\App\Services\GeminiService::class);
-    foreach ($applications as $app) {
-      $isQuickNoCv = ($app->cv_type === 'quick' || $app->cv_path === 'quick:no_cv');
-      if (!$isQuickNoCv && $app->ai_match_score === null && $app->resume) {
-        $matchData = $gemini->matchScore($job, $app->resume);
-        $app->ai_match_score = $matchData['score'] ?? 70;
-        $app->ai_match_data = $matchData;
-        $app->save();
-      }
-    }
-
-    // Nếu vừa tính điểm mới và đang sort theo AI, sắp xếp lại collection
-    if ($sort === 'ai_match') {
-      $applications = $applications->sortByDesc('ai_match_score')->values();
-    }
+    $applications = $applicationsQuery->paginate(10)->withQueryString();
 
     return view('front.jobDetail_employer', [
       'job' => $job,

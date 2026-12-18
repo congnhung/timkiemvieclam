@@ -57,7 +57,7 @@
 
           <div class="d-flex flex-wrap gap-2 ms-md-auto mt-3 mt-md-0">
             <a href="#applicantsSection" class="tw-btn tw-btn-primary">
-              <i class="fa fa-users me-1"></i> Danh sách ứng viên ({{ $applications->count() }})
+              <i class="fa fa-users me-1"></i> Danh sách ứng viên ({{ $applications->total() }})
             </a>
             <a href="{{ route('account.editJob', $job->id) }}" class="tw-btn tw-btn-outline">
               Chỉnh sửa tin
@@ -184,26 +184,35 @@
                 gap: 5px;
                 white-space: nowrap;
               }
+              #empJobAppsCard table {
+                width: 100% !important;
+                table-layout: fixed !important;
+              }
               #empJobAppsCard table th {
-                font-size: 11.5px !important;
-                font-weight: 600 !important;
+                font-size: 11px !important;
+                font-weight: 700 !important;
                 white-space: nowrap;
-                padding: 10px 10px !important;
+                padding: 10px 8px !important;
+                color: #334155;
+                text-transform: uppercase;
+                letter-spacing: 0.02em;
               }
               #empJobAppsCard table td {
-                font-size: 13px !important;
-                padding: 12px 10px !important;
+                font-size: 12.5px !important;
+                padding: 10px 8px !important;
                 vertical-align: middle;
+                overflow-wrap: break-word;
+                word-break: break-word;
               }
               #empJobAppsCard .emp-app-sub {
-                font-size: 12px !important;
-                color: #64748b !important;
-                line-height: 1.4;
+                font-size: 11.5px !important;
+                color: #475569 !important;
+                line-height: 1.35;
               }
               #empJobAppsCard .emp-app-pill {
-                font-size: 12px !important;
+                font-size: 11.5px !important;
                 font-weight: 600 !important;
-                padding: 4px 10px !important;
+                padding: 4px 8px !important;
                 border-radius: 999px !important;
                 white-space: nowrap !important;
                 display: inline-flex;
@@ -212,39 +221,44 @@
                 line-height: 1.2 !important;
               }
               #empJobAppsCard .emp-app-btn {
-                font-size: 12px !important;
+                font-size: 11.5px !important;
                 font-weight: 600 !important;
-                height: 30px !important;
-                padding: 0 11px !important;
+                height: 29px !important;
+                padding: 0 9px !important;
                 border-radius: 7px !important;
                 line-height: 1 !important;
                 display: inline-flex !important;
                 align-items: center !important;
                 justify-content: center !important;
-                gap: 5px;
+                gap: 4px;
                 white-space: nowrap !important;
                 text-decoration: none !important;
+              }
+              @media (max-width: 991.98px) {
+                #empJobAppsCard table {
+                  table-layout: auto !important;
+                }
               }
             </style>
             <div class="tw-content-card shadow-sm" id="empJobAppsCard">
               <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2 mb-3 pb-2 border-bottom">
                 <div class="d-flex align-items-center gap-2">
                   <h5 class="mb-0 fw-bold text-dark" style="font-size: 15.5px !important;">Danh sách ứng viên nộp hồ sơ</h5>
-                  <span class="emp-app-pill" style="background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0;">{{ $applications->count() }} hồ sơ</span>
+                  <span class="emp-app-pill" style="background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0;">{{ $applications->total() }} hồ sơ</span>
                 </div>
                 <div class="d-flex flex-wrap align-items-center gap-2">
-                  @if ($applications->isNotEmpty())
+                  @if ($applications->total() > 0)
                     <a href="{{ route('employer.exportApplications', $job->id) }}" class="btn btn-outline-success emp-app-ctrl">
                       <i class="fa fa-download"></i> Xuất Excel (.csv)
                     </a>
                   @endif
                   <span class="emp-app-sub text-nowrap">Sắp xếp:</span>
                   <div class="btn-group">
-                    <a href="{{ route('JobDetail_employer', ['id' => $job->id, 'sort' => 'latest']) }}"
+                    <a href="{{ route('JobDetail_employer', ['id' => $job->id, 'sort' => 'latest']) }}#applicantsSection"
                       class="btn emp-app-ctrl {{ ($currentSort ?? 'latest') === 'latest' ? 'btn-success text-white' : 'btn-outline-secondary' }}">
                       Mới nhất
                     </a>
-                    <a href="{{ route('JobDetail_employer', ['id' => $job->id, 'sort' => 'ai_match']) }}"
+                    <a href="{{ route('JobDetail_employer', ['id' => $job->id, 'sort' => 'ai_match']) }}#applicantsSection"
                       class="btn emp-app-ctrl {{ ($currentSort ?? '') === 'ai_match' ? 'btn-success text-white' : 'btn-outline-secondary' }}"
                       title="Xếp theo độ phù hợp AI từ cao xuống thấp">
                       ✨ Điểm AI Match
@@ -254,45 +268,53 @@
               </div>
 
               @if ($applications->isNotEmpty())
-                <div class="table-responsive">
+                <div class="table-responsive" style="overflow-x: visible;">
                   <table class="table align-middle table-hover mb-0">
                     <thead class="table-light">
                       <tr>
-                        <th>Ứng viên</th>
-                        <th>Liên hệ</th>
-                        <th class="text-center">AI Match</th>
-                        <th>Ngày nộp</th>
-                        <th>CV Ứng tuyển</th>
-                        <th>Trạng thái</th>
-                        <th class="text-end">Thao tác</th>
+                        <th style="width: 28%;">Ứng viên &amp; Liên hệ</th>
+                        <th class="text-center" style="width: 11%;">AI Match</th>
+                        <th style="width: 12%;">Ngày nộp</th>
+                        <th style="width: 13%;">Hồ sơ CV</th>
+                        <th style="width: 15%;">Trạng thái</th>
+                        <th class="text-end" style="width: 21%;">Thao tác</th>
                       </tr>
                     </thead>
                     <tbody>
                       @foreach ($applications as $application)
+                        @php
+                          $isQuickNoCv = ($application->cv_type === 'quick' || $application->cv_path === 'quick:no_cv');
+                        @endphp
                         <tr>
                           <td>
-                            <div class="fw-semibold text-dark" style="font-size: 13px;">{{ $application->user->fullname }}</div>
+                            <div class="fw-bold text-dark text-truncate" style="font-size: 13px;" title="{{ $application->user->fullname }}">{{ $application->user->fullname }}</div>
+                            <div class="emp-app-sub text-truncate" title="{{ $application->user->email }}">
+                              <i class="fa fa-envelope-o me-1"></i>{{ $application->user->email }}
+                            </div>
+                            <div class="emp-app-sub">
+                              <i class="fa fa-phone me-1"></i>{{ $application->user->mobile ?: 'Chưa có SĐT' }}
+                            </div>
                             @if (!empty($application->cover_letter))
                               <button type="button" class="btn p-0 mt-1 text-decoration-none fw-medium"
-                                style="font-size: 12px !important; color: #0284c7;"
+                                style="font-size: 11.5px !important; color: #0284c7;"
                                 data-bs-toggle="modal" data-bs-target="#coverLetterModal{{ $application->id }}">
                                 <i class="fa fa-envelope-open-o me-1"></i>Đọc thư giới thiệu
                               </button>
                             @endif
                             <div id="jobHrNotePreview{{ $application->id }}" class="mt-1 {{ empty($application->hr_note) ? 'd-none' : '' }}">
                               <span class="d-inline-block px-2 py-0.5 rounded-2"
-                                style="background: #fffbeb; color: #92400e; border: 1px solid #fde68a; font-size: 11.5px; max-width: 220px; white-space: normal; line-height: 1.4;">
+                                style="background: #fffbeb; color: #92400e; border: 1px solid #fde68a; font-size: 11px; max-width: 100%; white-space: normal; line-height: 1.35;">
                                 <i class="fa fa-sticky-note-o me-1"></i><strong>HR:</strong>
                                 <span id="jobHrNoteText{{ $application->id }}">{{ $application->hr_note }}</span>
                               </span>
                             </div>
                           </td>
-                          <td>
-                            <div class="text-dark text-nowrap" style="font-size: 13px;"><i class="fa fa-envelope-o text-muted me-1"></i>{{ $application->user->email }}</div>
-                            <div class="emp-app-sub text-nowrap"><i class="fa fa-phone text-muted me-1"></i>{{ $application->user->mobile ?? 'Chưa có SĐT' }}</div>
-                          </td>
                           <td class="text-center">
-                            @if (!empty($application->ai_match_score))
+                            @if ($isQuickNoCv)
+                              <span class="emp-app-pill" style="background: #f1f5f9; color: #64748b; border: 1px solid #cbd5e1;" title="Ứng tuyển nhanh không đính kèm CV nên không chấm điểm AI">
+                                Không chấm AI
+                              </span>
+                            @elseif (!empty($application->ai_match_score))
                               @php
                                 $score = $application->ai_match_score;
                                 $scoreBg = $score >= 80 ? '#dcfce7' : ($score >= 65 ? '#e0f2fe' : '#fef3c7');
@@ -305,15 +327,15 @@
                                 ✨ {{ $score }}%
                               </button>
                             @else
-                              <span class="emp-app-sub">Đang tính...</span>
+                              <span class="emp-app-sub">—</span>
                             @endif
                           </td>
-                          <td class="text-nowrap">
-                            <div class="fw-medium text-dark" style="font-size: 13px;">{{ \Carbon\Carbon::parse($application->applied_date)->format('d/m/Y') }}</div>
+                          <td>
+                            <div class="fw-medium text-dark text-nowrap" style="font-size: 12.5px;">{{ \Carbon\Carbon::parse($application->applied_date)->format('d/m/Y') }}</div>
                             @if ($application->viewed_at)
-                              <div class="emp-app-sub text-success"><i class="fa fa-eye me-1"></i>Đã xem</div>
+                              <div class="emp-app-sub text-success text-nowrap"><i class="fa fa-eye me-1"></i>Đã xem</div>
                             @else
-                              <div class="emp-app-sub"><i class="fa fa-clock-o me-1"></i>Chưa mở</div>
+                              <div class="emp-app-sub text-nowrap"><i class="fa fa-clock-o me-1"></i>Chưa mở</div>
                             @endif
                           </td>
                           <td>
@@ -326,7 +348,7 @@
                                   }
                               }
                             @endphp
-                            @if ($application->cv_type === 'quick' || $application->cv_path === 'quick:no_cv')
+                            @if ($isQuickNoCv)
                               <button type="button" class="btn emp-app-btn"
                                 style="background: #ecfeff; color: #0e7490; border: 1px solid #a5f3fc;"
                                 data-bs-toggle="modal" data-bs-target="#quickApplyModal{{ $application->id }}">
@@ -357,7 +379,7 @@
                             @elseif ($application->status == 2)
                               <span class="emp-app-pill" style="background: #e0f2fe; color: #0284c7; border: 1px solid #bae6fd;">Mời phỏng vấn</span>
                               <div class="mt-1">
-                                <span class="badge rounded-pill" style="background: #ede9fe; color: #6d28d9; font-size: 11px;">
+                                <span class="badge rounded-pill" style="background: #ede9fe; color: #6d28d9; font-size: 10.5px;">
                                   Vòng {{ $application->current_round_number }}
                                 </span>
                               </div>
@@ -369,22 +391,41 @@
                               <span class="emp-app-pill" style="background: #fef9c3; color: #a16207; border: 1px solid #fde047;">Chờ duyệt</span>
                             @endif
                           </td>
-                          <td class="text-end text-nowrap">
-                            <button type="button" id="jobHrNoteBtn{{ $application->id }}"
-                              class="btn emp-app-btn me-1"
-                              style="{{ !empty($application->hr_note) ? 'background: #fffbeb; color: #b45309; border: 1px solid #fcd34d;' : 'background: #f8fafc; color: #475569; border: 1px solid #cbd5e1;' }}"
-                              data-bs-toggle="modal" data-bs-target="#jobHrNoteModal{{ $application->id }}"
-                              title="Ghi chú HR">
-                              <i class="fa fa-sticky-note-o"></i> Ghi chú
-                            </button>
-                            <button type="button" class="btn emp-app-btn text-white"
-                              style="background: #00b14f; border: 1px solid #00b14f;"
-                              onclick="showMessagePopup(event, {{ $application->id }})" title="Xử lý hồ sơ & Lên lịch hẹn phỏng vấn">
-                              <i class="fa fa-sliders"></i> Xử lý
-                            </button>
+                          <td class="text-end">
+                            <div class="d-inline-flex align-items-center justify-content-end gap-1 flex-nowrap">
+                              <button type="button" id="jobHrNoteBtn{{ $application->id }}"
+                                class="btn emp-app-btn"
+                                style="{{ !empty($application->hr_note) ? 'background: #fffbeb; color: #b45309; border: 1px solid #fcd34d;' : 'background: #f8fafc; color: #475569; border: 1px solid #cbd5e1;' }}"
+                                data-bs-toggle="modal" data-bs-target="#jobHrNoteModal{{ $application->id }}"
+                                title="Ghi chú HR">
+                                <i class="fa fa-sticky-note-o"></i> Ghi chú
+                              </button>
+                              <button type="button" class="btn emp-app-btn text-white"
+                                style="background: #00b14f; border: 1px solid #00b14f;"
+                                onclick="showMessagePopup(event, {{ $application->id }})" title="Xử lý hồ sơ & Lên lịch hẹn phỏng vấn">
+                                <i class="fa fa-sliders"></i> Xử lý
+                              </button>
+                            </div>
                           </td>
                         </tr>
+                      @endforeach
+                    </tbody>
+                  </table>
+                </div>
 
+                @if ($applications->hasPages())
+                  <div class="d-flex flex-column flex-sm-row justify-content-between align-items-center gap-2 pt-3 mt-3 border-top">
+                    <div class="emp-app-sub">
+                      Hiển thị <strong>{{ $applications->firstItem() }}–{{ $applications->lastItem() }}</strong> trong tổng số <strong>{{ $applications->total() }}</strong> hồ sơ
+                    </div>
+                    <div>
+                      {{ $applications->fragment('applicantsSection')->links() }}
+                    </div>
+                  </div>
+                @endif
+
+                {{-- Các Modal chi tiết đặt ngoài bảng để HTML hợp lệ và không ảnh hưởng bố cục cột --}}
+                @foreach ($applications as $application)
                         <!-- Modal Hồ sơ ứng tuyển nhanh (Không cần CV) -->
                         @if ($application->cv_type === 'quick' || $application->cv_path === 'quick:no_cv')
                           @php $qd = is_array($application->quick_apply_data) ? $application->quick_apply_data : []; @endphp
@@ -704,10 +745,7 @@
                             </div>
                           </div>
                         </div>
-                      @endforeach
-                    </tbody>
-                  </table>
-                </div>
+                @endforeach
               @else
                 <p class="text-muted mb-0 small">Chưa có ứng viên nào nộp hồ sơ cho vị trí này.</p>
               @endif
