@@ -272,12 +272,12 @@
                   <table class="table align-middle table-hover mb-0">
                     <thead class="table-light">
                       <tr>
-                        <th style="width: 28%;">Ứng viên &amp; Liên hệ</th>
-                        <th class="text-center" style="width: 11%;">AI Match</th>
-                        <th style="width: 12%;">Ngày nộp</th>
-                        <th style="width: 13%;">Hồ sơ CV</th>
-                        <th style="width: 15%;">Trạng thái</th>
-                        <th class="text-end" style="width: 21%;">Thao tác</th>
+                        <th style="width: 24%;">Ứng viên &amp; Liên hệ</th>
+                        <th class="text-center" style="width: 10%;">AI Match</th>
+                        <th style="width: 11%;">Ngày nộp</th>
+                        <th style="width: 21%;">Hồ sơ CV &amp; Trao đổi</th>
+                        <th style="width: 14%;">Trạng thái</th>
+                        <th class="text-end" style="width: 20%;">Thao tác</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -348,19 +348,19 @@
                                   }
                               }
                             @endphp
-                            @if ($isQuickNoCv)
-                              <button type="button" class="btn emp-app-btn"
-                                style="background: #ecfeff; color: #0e7490; border: 1px solid #a5f3fc;"
-                                data-bs-toggle="modal" data-bs-target="#quickApplyModal{{ $application->id }}">
-                                <i class="fa fa-bolt"></i> Hồ sơ nhanh
-                              </button>
-                            @elseif ($previewResumeId)
-                              <a href="{{ route('cv.preview', $previewResumeId) }}" target="_blank" class="emp-app-btn text-white"
-                                style="background: #00b14f; border: 1px solid #00b14f;" title="Xem CV Online trực tiếp">
-                                <i class="fa fa-id-card-o"></i> CV Online
-                              </a>
-                            @elseif (!empty($application->cv_path) && !str_starts_with($application->cv_path, 'online:'))
-                              <div class="d-inline-flex gap-1">
+                            <div class="d-inline-flex align-items-center gap-1 flex-wrap">
+                              @if ($isQuickNoCv)
+                                <button type="button" class="btn emp-app-btn"
+                                  style="background: #ecfeff; color: #0e7490; border: 1px solid #a5f3fc;"
+                                  data-bs-toggle="modal" data-bs-target="#quickApplyModal{{ $application->id }}">
+                                  <i class="fa fa-bolt"></i> Hồ sơ nhanh
+                                </button>
+                              @elseif ($previewResumeId)
+                                <a href="{{ route('cv.preview', $previewResumeId) }}" target="_blank" class="emp-app-btn text-white"
+                                  style="background: #00b14f; border: 1px solid #00b14f;" title="Xem CV Online trực tiếp">
+                                  <i class="fa fa-id-card-o"></i> CV Online
+                                </a>
+                              @elseif (!empty($application->cv_path) && !str_starts_with($application->cv_path, 'online:'))
                                 <a href="{{ route('view-cv', $application->cv_path) }}" target="_blank" class="emp-app-btn text-white"
                                   style="background: #00b14f; border: 1px solid #00b14f;" title="Xem trực tiếp trên trình duyệt">
                                   <i class="fa fa-eye"></i> Xem CV
@@ -368,10 +368,16 @@
                                 <a href="{{ route('download-cv', $application->cv_path) }}" class="emp-app-btn btn-light border text-dark" title="Tải file về máy">
                                   <i class="fa fa-download"></i>
                                 </a>
-                              </div>
-                            @else
-                              <span class="emp-app-sub">Chưa có CV</span>
-                            @endif
+                              @else
+                                <span class="emp-app-sub">Chưa có CV</span>
+                              @endif
+                              <button type="button" class="btn emp-app-btn"
+                                style="background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe;"
+                                onclick="startCandidateChat({{ (int) $job->id }}, {{ (int) $application->user_id }}, this)"
+                                title="Nhắn tin trực tiếp với ứng viên {{ $application->user->fullname ?? '' }}">
+                                <i class="fa fa-comments-o"></i> Nhắn tin
+                              </button>
+                            </div>
                           </td>
                           <td>
                             @if ($application->status == 1)

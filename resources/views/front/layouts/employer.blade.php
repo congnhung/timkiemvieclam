@@ -828,6 +828,41 @@
       document.getElementById('empSidebarBackdrop')?.classList.toggle('show');
     }
 
+    function startCandidateChat(jobId, candidateId, btnEl) {
+      if (!candidateId) {
+        if (typeof toastr !== 'undefined') toastr.warning('Không xác định được ứng viên để nhắn tin.');
+        return;
+      }
+      var oldHtml = btnEl ? btnEl.innerHTML : '';
+      if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.innerHTML = '<i class="fa fa-spinner fa-spin"></i>';
+      }
+      $.ajax({
+        url: '{{ route('chat.init') }}',
+        type: 'POST',
+        dataType: 'json',
+        data: {
+          _token: '{{ csrf_token() }}',
+          job_id: jobId || 0,
+          candidate_id: candidateId
+        },
+        success: function(res) {
+          if (res.status && res.conversation_id) {
+            window.location.href = '{{ route('account.messages') }}?conversation_id=' + res.conversation_id;
+          } else {
+            if (btnEl) { btnEl.disabled = false; btnEl.innerHTML = oldHtml; }
+            if (typeof toastr !== 'undefined') toastr.error(res.message || 'Không thể mở cuộc trò chuyện.');
+          }
+        },
+        error: function(xhr) {
+          if (btnEl) { btnEl.disabled = false; btnEl.innerHTML = oldHtml; }
+          var msg = (xhr.responseJSON && xhr.responseJSON.message) ? xhr.responseJSON.message : 'Không thể mở cuộc trò chuyện lúc này.';
+          if (typeof toastr !== 'undefined') toastr.error(msg);
+        }
+      });
+    }
+
     $('.textarea').trumbowyg();
 
     $.ajaxSetup({

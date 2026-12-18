@@ -160,10 +160,10 @@
       <table class="table align-middle table-hover mb-0 ats-candidates-table" style="font-size: 13px; width: 100%;">
         <thead class="table-light">
           <tr>
-            <th class="py-2.5 px-2" style="width: 21%;">Ứng viên</th>
-            <th class="py-2.5 px-2" style="width: 24%;">Vị trí ứng tuyển</th>
+            <th class="py-2.5 px-2" style="width: 20%;">Ứng viên</th>
+            <th class="py-2.5 px-2" style="width: 21%;">Vị trí ứng tuyển</th>
             <th class="py-2.5 px-2 text-center text-nowrap" style="width: 10%;">AI Match</th>
-            <th class="py-2.5 px-2 text-center text-nowrap" style="width: 12%;">Hồ sơ CV</th>
+            <th class="py-2.5 px-2 text-center text-nowrap" style="width: 16%;">Hồ sơ CV</th>
             <th class="py-2.5 px-2 text-center text-nowrap" style="width: 12%;">Trạng thái</th>
             <th class="py-2.5 px-2 text-end text-nowrap" style="width: 21%;">Thao tác</th>
           </tr>
@@ -244,7 +244,7 @@
                   </button>
                 @endif
               </td>
-              <td class="py-2.5 px-1 text-center text-nowrap">
+              <td class="py-2.5 px-1 text-center">
                 @php
                   $previewResumeId = $app->resume_id;
                   if (!$previewResumeId && !empty($app->cv_path) && str_starts_with($app->cv_path, 'online:')) {
@@ -254,23 +254,31 @@
                       }
                   }
                 @endphp
-                @if ($app->cv_type === 'quick' || $app->cv_path === 'quick:no_cv')
+                <div class="d-inline-flex align-items-center justify-content-center gap-1 flex-wrap">
+                  @if ($app->cv_type === 'quick' || $app->cv_path === 'quick:no_cv')
+                    <button type="button" class="btn btn-sm py-1 px-2 fw-semibold"
+                      style="font-size: 11.5px; background: #ecfeff; color: #0e7490; border: 1px solid #a5f3fc;"
+                      data-bs-toggle="modal" data-bs-target="#atsQuickModal{{ $app->id }}">
+                      <i class="fa fa-bolt me-1"></i>Hồ sơ nhanh
+                    </button>
+                  @elseif ($previewResumeId)
+                    <a href="{{ route('cv.preview', $previewResumeId) }}" target="_blank" class="btn btn-sm btn-outline-success py-1 px-2" style="font-size: 11.5px;">
+                      <i class="fa fa-id-card-o me-1"></i>CV Online
+                    </a>
+                  @elseif (!empty($app->cv_path) && !str_starts_with($app->cv_path, 'online:'))
+                    <a href="{{ route('view-cv', $app->cv_path) }}" target="_blank" class="btn btn-sm btn-outline-primary py-1 px-2" style="font-size: 11.5px;">
+                      <i class="fa fa-file-pdf-o me-1"></i>Xem CV
+                    </a>
+                  @else
+                    <span class="badge bg-light text-muted border py-1 px-2" style="font-size: 11px;">Chưa có CV</span>
+                  @endif
                   <button type="button" class="btn btn-sm py-1 px-2 fw-semibold"
-                    style="font-size: 11.5px; background: #ecfeff; color: #0e7490; border: 1px solid #a5f3fc;"
-                    data-bs-toggle="modal" data-bs-target="#atsQuickModal{{ $app->id }}">
-                    <i class="fa fa-bolt me-1"></i>Hồ sơ nhanh
+                    style="font-size: 11.5px; background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe;"
+                    onclick="startCandidateChat({{ (int) $app->job_id }}, {{ (int) $app->user_id }}, this)"
+                    title="Nhắn tin trực tiếp với ứng viên {{ $app->user->fullname ?? '' }}">
+                    <i class="fa fa-comments-o"></i> Nhắn tin
                   </button>
-                @elseif ($previewResumeId)
-                  <a href="{{ route('cv.preview', $previewResumeId) }}" target="_blank" class="btn btn-sm btn-outline-success py-1 px-2" style="font-size: 11.5px;">
-                    <i class="fa fa-id-card-o me-1"></i>CV Online
-                  </a>
-                @elseif (!empty($app->cv_path) && !str_starts_with($app->cv_path, 'online:'))
-                  <a href="{{ route('view-cv', $app->cv_path) }}" target="_blank" class="btn btn-sm btn-outline-primary py-1 px-2" style="font-size: 11.5px;">
-                    <i class="fa fa-file-pdf-o me-1"></i>Xem CV
-                  </a>
-                @else
-                  <span class="badge bg-light text-muted border py-1 px-2" style="font-size: 11px;">Chưa có CV</span>
-                @endif
+                </div>
               </td>
               <td class="py-2.5 px-1 text-center text-nowrap">
                 @if ($app->status == 1)

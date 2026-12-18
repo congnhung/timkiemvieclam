@@ -200,7 +200,7 @@
                 <div class="text-muted text-truncate mb-1" style="font-size: 11px; max-width: 100%;" title="{{ ($app->user->mobile ?? '') . ' · ' . ($app->user->email ?? '') }}">
                   {{ $app->user->mobile ?? 'Chưa có SĐT' }} · {{ $app->user->email ?? '' }}
                 </div>
-                <div>
+                <div class="d-flex flex-wrap align-items-center gap-2">
                   @if ($app->cv_type === 'quick' || $app->cv_path === 'quick:no_cv')
                     <span class="badge rounded-pill" style="background: #ecfeff; color: #0e7490; border: 1px solid #a5f3fc; font-size: 10.5px !important;">
                       <i class="fa fa-bolt me-1"></i>Ứng tuyển nhanh
@@ -216,6 +216,12 @@
                   @else
                     <span class="text-muted" style="font-size: 11.5px;">Chưa có CV</span>
                   @endif
+                  <button type="button" class="btn btn-link p-0 text-decoration-none fw-semibold text-nowrap"
+                    style="color: #1d4ed8; font-size: 12px;"
+                    onclick="startCandidateChat({{ (int) $app->job_id }}, {{ (int) $app->user_id }}, this)"
+                    title="Nhắn tin trực tiếp với ứng viên">
+                    <i class="fa fa-comments-o me-1"></i>Nhắn tin
+                  </button>
                 </div>
               </td>
 

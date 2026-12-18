@@ -20,13 +20,24 @@ class ChatController extends Controller
      */
     public function initConversation(Request $request)
     {
-        $jobId = $request->input('job_id');
-        $job = Job::with('user')->find($jobId);
+        $jobId = (int) $request->input('job_id', 0);
+        $job = $jobId > 0 ? Job::with('user')->find($jobId) : null;
+
+        // Nếu Nhà tuyển dụng bấm "Nhắn tin" từ Kho CV mà chưa chọn 1 tin cụ thể -> tự lấy tin đang mở gần nhất của công ty
+        if (!$job && Auth::check() && Auth::user()->role === 'employer') {
+            $job = Job::with('user')
+                ->where('user_id', Auth::id())
+                ->orderByRaw('status = 1 DESC')
+                ->orderByDesc('id')
+                ->first();
+        }
 
         if (!$job) {
             return response()->json([
                 'status' => false,
-                'message' => 'Công việc không tồn tại.'
+                'message' => Auth::check() && Auth::user()->role === 'employer'
+                    ? 'Vui lòng đăng ít nhất 1 tin tuyển dụng trước khi nhắn tin với ứng viên.'
+                    : 'Công việc không tồn tại.'
             ], 404);
         }
 

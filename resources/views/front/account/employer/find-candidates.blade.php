@@ -266,6 +266,13 @@
               <a href="{{ route('cv.preview', $cv->id) }}" target="_blank" class="btn btn-sm btn-light border">
                 <i class="fa fa-eye"></i> <span>Xem CV</span>
               </a>
+              @php $chatJobId = !empty($selectedJob) ? (int) $selectedJob->id : (int) ($employerJobs->first()->id ?? 0); @endphp
+              <button type="button" class="btn btn-sm"
+                style="background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe;"
+                onclick="startCandidateChat({{ $chatJobId }}, {{ (int) $cv->user_id }}, this)"
+                title="Nhắn tin trực tiếp với ứng viên {{ $candDisplayName }}">
+                <i class="fa fa-comments-o"></i> <span>Nhắn tin</span>
+              </button>
               @php $alreadyInvitedJob = $invitedMap[$cv->user_id] ?? null; @endphp
               <button type="button"
                 class="btn btn-sm {{ $alreadyInvitedJob ? '' : 'text-white' }} btn-open-invite"

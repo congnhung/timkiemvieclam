@@ -327,7 +327,21 @@
                 <i class="fa fa-comments-o fa-4x text-muted" style="opacity: 0.3;"></i>
               </div>
               <h5 class="fw-bold text-dark mb-2">Chưa chọn cuộc trò chuyện</h5>
-              <p class="small mb-0" style="max-width: 380px;">Chọn một cuộc trò chuyện ở danh sách bên trái hoặc bấm "Chat với nhà tuyển dụng" từ trang tin tuyển dụng.</p>
+              @if (Auth::check() && Auth::user()->role === 'employer')
+                <p class="small mb-3" style="max-width: 420px;">
+                  Chọn một cuộc trò chuyện ở danh sách bên trái, hoặc bấm nút <strong>Nhắn tin</strong> ngay cạnh nút <strong>CV Online</strong> trong trang <em>Quản lý CV ứng tuyển</em>, <em>Lịch phỏng vấn</em> hoặc <em>Tìm ứng viên</em> để bắt đầu trao đổi với ứng viên.
+                </p>
+                <div class="d-flex flex-wrap justify-content-center gap-2">
+                  <a href="{{ route('employer.candidates') }}" class="btn btn-sm text-white px-3" style="background: #00b14f;">
+                    <i class="fa fa-address-card-o me-1"></i> Quản lý CV ứng tuyển
+                  </a>
+                  <a href="{{ route('employer.findCandidates') }}" class="btn btn-sm btn-outline-success px-3">
+                    <i class="fa fa-search me-1"></i> Tìm ứng viên (Kho CV)
+                  </a>
+                </div>
+              @else
+                <p class="small mb-0" style="max-width: 380px;">Chọn một cuộc trò chuyện ở danh sách bên trái hoặc bấm "Chat với nhà tuyển dụng" từ trang tin tuyển dụng.</p>
+              @endif
             </div>
           @endif
         </div>
